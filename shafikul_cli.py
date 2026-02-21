@@ -63,6 +63,7 @@ def main(
     about: bool = typer.Option(
         False,
         "--about",
+        "-a",
         help="Show information about Shafikul CLI",
         is_eager=True,
     ),
@@ -75,7 +76,7 @@ def main(
         show_banner()
         console.print("\n[bold]Author:[/] MD: Shafikul Islam")
         console.print("[bold]Purpose:[/] FastAPI project scaffolding")
-        console.print("[bold]GitHub:[/] https://github.com/build-with-shafikul/shafikul-cli")
+        console.print("[bold]GitHub:[/] https://github.com/build-with-shafikul/shafikul_cli")
         console.print("[bold]License:[/] MIT\n")
         raise typer.Exit()
 
