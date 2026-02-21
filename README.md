@@ -48,19 +48,19 @@ shafikul create app
 ```
 
 ### Interactive Option
-`
-1: router
-2: models
-3: database
+<code>
+1: router <br/>
+2: models <br/>
+3: database <br/>
 4: html
-`
+</code>
+<br/>
+<br/>
 
 You can select by number or by name
-Example for HTML template:
-`
-shafikul create app html
-Enter file name default [index.html]: home.html
-`
+Example for HTML template: <br/>
+<code>shafikul create app html <br/>
+Enter file name default [index.html]: home.html</code>
 
 Database creation also auto updates main.py and .env
 
@@ -80,11 +80,11 @@ project_root/
 
 # Development
 
-If you want to contribute:
-Fork the repo
-Create a feature branch: git checkout -b feature-name
-Commit your changes: git commit -m "Add feature"
-Push to the branch: git push origin feature-name
+If you want to contribute: <br/>
+Fork the repo <br/>
+Create a feature branch: git checkout -b feature-name<br/>
+Commit your changes: git commit -m "Add feature"<br/>
+Push to the branch: git push origin feature-name<br/>
 Open a Pull Request
 
 # License
