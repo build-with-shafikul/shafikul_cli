@@ -69,7 +69,7 @@ def main(
     ),
 ):
     if version:
-        console.print(f"[bold green]Shafikul CLI v{VERSION}[/]")
+        console.print(f"[bold green]Shafikul CLI {VERSION}[/]")
         raise typer.Exit()
 
     if about:
@@ -77,7 +77,7 @@ def main(
         console.print("\n[bold]Author:[/] MD: Shafikul Islam")
         console.print("[bold]Purpose:[/] FastAPI project scaffolding")
         console.print("[bold]GitHub:[/] https://github.com/build-with-shafikul/shafikul_cli")
-        console.print("[bold]License:[/] MIT\n")
+        console.print("[bold]License:[/] GPL-3.0 license\n")
         raise typer.Exit()
 
 # =========================================================
@@ -572,7 +572,7 @@ Base = declarative_base()
         create_html_file(file_name, file_content)
 
     else:
-        console.print("[red]Unknown target![/]")
+        console.print("[red]Please Provide Correct Name![/]")
 
 
 if __name__ == "__main__":
