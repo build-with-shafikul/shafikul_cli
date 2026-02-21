@@ -9,7 +9,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 # 🔥 AUTO VERSION (sync with setup.py manually once)
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 
 app = typer.Typer(help="Shafikul CLI for FastAPI")
 create_app_cli = typer.Typer(help="Create resources")
@@ -77,7 +77,7 @@ def main(
         console.print("\n[bold]Author:[/] MD: Shafikul Islam")
         console.print("[bold]Purpose:[/] FastAPI project scaffolding")
         console.print("[bold]GitHub:[/] https://github.com/build-with-shafikul/shafikul_cli")
-        console.print("[bold]License:[/] GPL-3.0 license\n")
+        console.print("[bold]License:[/] MIT License\n")
         raise typer.Exit()
 
 # =========================================================

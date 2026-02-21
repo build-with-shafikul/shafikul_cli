@@ -81,14 +81,14 @@ project_root/
 # Development
 
 If you want to contribute: <br/>
-Fork the repo <br/>
+Fork the <a href="https://github.com/build-with-shafikul/shafikul_cli/fork">repo ↗</a> <br/> 
 Create a feature branch: git checkout -b feature-name<br/>
 Commit your changes: git commit -m "Add feature"<br/>
 Push to the branch: git push origin feature-name<br/>
 Open a Pull Request
 
 # License
-`GPL-3.0 license`
+`MIT License`
 
 # Author
 Md Shafikul Islam
