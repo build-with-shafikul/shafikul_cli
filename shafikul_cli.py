@@ -6,13 +6,14 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-from utility.install_dependicy import install_dependencies
+from utility.install_dependicy import install_dependencies, alembic_init, user_table_autogenerate
 from utility.ensure_db import ensure_db_in_main
 from utility.ensure_main import ensure_main_py
 from utility.env_generate import ensure_env_file
 from utility.create_html_file import create_html_file
 from utility.create_file_structure import create_file_structure
 from utility.create_file_content import file_inside_content
+from utility.helper_function import edit_migration_env
 
 # 🔥 AUTO VERSION (sync with setup.py manually once)
 VERSION = "1.0.0"
@@ -366,6 +367,42 @@ Base = declarative_base()
             file_inside_content(file)
 
         console.print("\n[green]Project structure created successfully![/]")
+
+        # ==========================================
+        # Install Dependices
+        # ==========================================
+        # install_dependencies([
+        #     "fastapi",
+        #     "uvicorn[standard]",
+        #     "jinja2",
+        #     "sqlalchemy",
+        #     "python-dotenv"
+        # ])
+
+        # ==========================================
+        # sqlalchemy alembic initionalize
+        # ==========================================
+        alembic_init()
+
+        # ==========================================
+        # sqlalchemy Migration Env add .env file database url
+        # ==========================================
+        edit_migration_env()
+
+        # ==========================================
+        # User Table Create
+        # ==========================================
+        user_table_autogenerate()
+
+        console.print(
+   
+    Panel(
+        "[bold underline cyan]uvicorn main:app --reload[/]",
+        title="🌐 Running Server",
+        border_style="green"
+    )
+)
+
 
     else:
         console.print("[red]Please Provide Correct Name![/]")

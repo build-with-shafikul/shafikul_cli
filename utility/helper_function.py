@@ -1,4 +1,8 @@
 import shutil, os
+from rich.console import Console
+
+
+console = Console()
 
 # ==========================================
 # .env file create
@@ -39,7 +43,7 @@ sqlalchemy
 fastapi
 jinja2
 uvicorn[standerd]
-dotenv
+python-dotenv
 """)
 
 
@@ -1448,3 +1452,68 @@ import os
 # """)
 
 
+
+
+
+
+
+
+
+
+
+
+# ------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+
+# ==========================================
+# change migration/env.py file database url
+# ==========================================
+def edit_migration_env():
+    file_path = os.path.join("migrations", "env.py")
+
+    if not os.path.exists(file_path):
+        print(f"Error: {file_path} not found.")
+        return
+
+    with open(file_path, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+
+    new_lines = []
+    import_added = False
+    load_dotenv_added = False
+    db_url_added = False
+
+    for line in lines:
+        stripped = line.strip()
+
+        # ১. ইম্পোর্ট অ্যাড করা (একবারই হবে)
+        if not import_added and ("from alembic import context" in stripped or stripped.startswith("import")):
+            new_lines.append("import os\n")
+            new_lines.append("from app.database import Base\n")
+            new_lines.append("from app import models\n")
+            new_lines.append("from dotenv import load_dotenv\n\n")
+            import_added = True
+
+        # ২. config = context.config লাইনের আগে load_dotenv() অ্যাড করা
+        if "config = context.config" in stripped and not load_dotenv_added:
+            new_lines.append("load_dotenv()\n\n")
+            load_dotenv_added = True
+
+        # ৩. target_metadata = None লাইনটি রিপ্লেস করা
+        if "target_metadata = None" in stripped:
+            new_lines.append("target_metadata = Base.metadata\n")
+            continue  # এটা দিলে নিচের new_lines.append(line) রান হবে না, ফলে পুরনো লাইনটি বাদ যাবে
+
+        # মূল লাইনটি অ্যাড করা (যদি উপরের 'continue' হিট না করে)
+        new_lines.append(line)
+
+        # ৪. config = context.config লাইনের পরে DATABASE_URL সেট করা
+        if "config = context.config" in stripped and not db_url_added:
+            new_lines.append('config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL"))\n\n')
+            db_url_added = True
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.writelines(new_lines)
+
+    console.print("[bold cyan]Created Dynamic env file. [/]")
