@@ -1,6 +1,6 @@
 from setuptools import setup, find_packages
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 
 with open("README.md", "r", encoding="utf-8") as f:
     long_description = f.read()
@@ -18,7 +18,7 @@ setup(
     ],
     entry_points={
         "console_scripts": [
-            "shafikul=shafikul_cli:app",
+            "shafikul_cli=shafikul_cli:app",
         ],
     },
     packages=find_packages(),
