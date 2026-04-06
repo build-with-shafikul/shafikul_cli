@@ -59,6 +59,12 @@ def user_table_autogenerate():
             check=True
         )
 
+        console.print("[green]Migrate Table In DB[/]")
+        subprocess.run(
+            ["alembic", "upgrade", "head"],
+            check=True
+        )
+
         console.print("[green]User Table Create successfully[/]")
     except subprocess.CalledProcessError as e:
         console.print(f"[red]Failed to Create User Table: {e}[/]")

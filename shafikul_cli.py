@@ -371,13 +371,13 @@ Base = declarative_base()
         # ==========================================
         # Install Dependices
         # ==========================================
-        # install_dependencies([
-        #     "fastapi",
-        #     "uvicorn[standard]",
-        #     "jinja2",
-        #     "sqlalchemy",
-        #     "python-dotenv"
-        # ])
+        install_dependencies([
+            "python-dotenv",
+            "fastapi",
+            "uvicorn[standard]",
+            "jinja2",
+            "sqlalchemy"
+        ])
 
         # ==========================================
         # sqlalchemy alembic initionalize
