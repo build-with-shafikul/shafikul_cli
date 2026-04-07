@@ -23,6 +23,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/build-with-shafikul/shafikul_cli"
+Issues = "https://github.com/build-with-shafikul/shafikul_cli/issues"
 
 [project.scripts]
 shafikul_cli = "shafikul_cli.main:app"
