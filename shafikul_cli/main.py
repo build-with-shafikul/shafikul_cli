@@ -5,7 +5,7 @@ from typing import Optional
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
-
+from importlib.metadata import version as project_version
 from shafikul_cli.utility.install_dependicy import install_dependencies, alembic_init, user_table_autogenerate
 from shafikul_cli.utility.ensure_db import ensure_db_in_main
 from shafikul_cli.utility.ensure_main import ensure_main_py
@@ -15,8 +15,6 @@ from shafikul_cli.utility.create_file_structure import create_file_structure
 from shafikul_cli.utility.create_file_content import file_inside_content
 from shafikul_cli.utility.helper_function import edit_migration_env
 
-# 🔥 AUTO VERSION (sync with setup.py manually once)
-VERSION = "1.0.0"
 
 app = typer.Typer(help="Shafikul CLI for FastAPI")
 create_app_cli = typer.Typer(help="Create resources")
@@ -29,40 +27,25 @@ console = Console()
 # =========================================================
 def show_banner():
     banner = Text("Shafikul CLI", style="bold cyan")
-    subtitle = Text(f"Version {VERSION} • FastAPI Toolkit", style="green")
+    subtitle = Text(f"Version v{project_version('shafikul-cli')} • FastAPI Toolkit", style="green")
+
     panel = Panel.fit(
-        f"{banner}\n{subtitle}",
+        Text.assemble(banner, "\n", subtitle),
         border_style="bright_blue",
     )
+
     console.print(panel)
 
 
 # =========================================================
-# 🚩 ROOT CALLBACK (--version)
+# 📘 ABOUT & (--version) COMMAND
 # =========================================================
 @app.callback(invoke_without_command=True)
-def main(
+def show_option_command(
     version: bool = typer.Option(
         False,
         "--version",
-        "-v",
-        help="Show CLI version",
-        is_eager=True,
-    ),
-):
-    if version:
-        console.print(f"[bold green]Shafikul CLI v{VERSION}[/]")
-        raise typer.Exit()
-
-
-# =========================================================
-# 📘 ABOUT COMMAND
-# =========================================================
-@app.callback(invoke_without_command=True)
-def main(
-    version: bool = typer.Option(
-        False,
-        "--version",
+        "-V",
         "-v",
         help="Show CLI version",
         is_eager=True,
@@ -71,14 +54,15 @@ def main(
         False,
         "--about",
         "-a",
+        "-A",
         help="Show information about Shafikul CLI",
         is_eager=True,
     ),
 ):
     if version:
-        console.print(f"[bold green]Shafikul CLI {VERSION}[/]")
+        console.print(f"[bold green]Shafikul CLI v{project_version("shafikul-cli")}[/]")
         raise typer.Exit()
-
+    
     if about:
         show_banner()
         console.print("\n[bold]Author:[/] MD: Shafikul Islam")
@@ -88,13 +72,12 @@ def main(
         raise typer.Exit()
 
 
-
 # =========================================================
 # 🛠 CREATE APP
 # =========================================================
 @create_app_cli.command("app")
 def create_app(
-    target: Optional[str] = typer.Argument(None, help="router, models, database, or html")
+    target: Optional[str] = typer.Argument(None, help="router, models, database, html or structure")
 ):
     show_banner()
    

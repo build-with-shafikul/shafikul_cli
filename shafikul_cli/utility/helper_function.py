@@ -1,9 +1,17 @@
+from importlib.metadata import version
 import shutil, os
 from importlib.resources import files
 from rich.console import Console
 
 
 console = Console()
+
+# ==========================================
+# get version to pyproject.toml
+# ==========================================
+def get_version():
+    return version("shafikul-cli")
+
 
 # ==========================================
 # .env file create
@@ -224,26 +232,29 @@ def index():
 # templates/index.html file create
 # ==========================================
 def index(file_nm: str):
+    current_version = get_version()
     with open(file_nm, "w", encoding="utf-8") as f:
-            f.write("""
+            f.write(f"""
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shafikul FastAPI App</title>
-    <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
+    <title>Shafikul FastAPI App {current_version} </title>
+    <link rel="shortcut icon" href="{{{{ url_for('static', path='images/logo.png') }}}}" type="image/x-icon">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         // Tailwind config for custom transitions or dark mode
-        tailwind.config = {
-            darkMode: 'class',
-        }
+        tailwind.config = {{{{
+          darkMode: 'class',
+        }}}}
     </script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap');
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        body {{{{
+          font-family: 'Plus Jakarta Sans', sans-serif; 
+        }}}}
     </style>
 </head>
 
