@@ -246,15 +246,15 @@ def index(file_nm: str):
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         // Tailwind config for custom transitions or dark mode
-        tailwind.config = {{{{
+        tailwind.config = {{
           darkMode: 'class',
-        }}}}
+        }}
     </script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap');
-        body {{{{
+        body {{
           font-family: 'Plus Jakarta Sans', sans-serif; 
-        }}}}
+        }}
     </style>
 </head>
 
@@ -314,7 +314,7 @@ def index(file_nm: str):
                     <span class="text-xs font-medium text-green-700 dark:text-green-400">API Live</span>
                 </div>
                 <div class="flex items-center gap-2 px-3 py-1 bg-blue-500/20 rounded-full text-blue-700 dark:text-blue-400">
-                    <span class="text-xs font-medium italic underline">v1.0.0</span>
+                    <span class="text-xs font-medium italic underline">v{ current_version }</span>
                 </div>
             </div>
         </div>

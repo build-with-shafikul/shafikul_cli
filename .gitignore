@@ -1,3 +1,4 @@
 __pycache__/
 shafikul_cli.egg-info/
 dist/
+.env
