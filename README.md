@@ -1,7 +1,7 @@
 # Shafikul CLI
 
 **Shafikul CLI** is a command-line tool to scaffold **FastAPI projects** quickly.  
-It helps you generate routers, models, database connections, and HTML templates with proper folder structure and auto updates for `main.py` and `.env` file.
+It helps you generate routers, models, database connections, HTML templates, full complete application with proper folder structure and auto updates for `main.py` and `.env` file.
 
 ---
 
@@ -13,7 +13,8 @@ It helps you generate routers, models, database connections, and HTML templates 
 - ✅ Create HTML templates (`index.html` or custom names)  
 - ✅ Interactive CLI (numeric and text options)  
 - ✅ Colored console output  
-- ✅ Version and About commands (`--version` / `--about`)  
+- ✅ Version commands (`--version, -v, -V`)  
+- ✅ About commands (`--about, -a, -A`)  
 
 ---
 
@@ -30,6 +31,11 @@ Or Locally (editable):
 git clone https://github.com/build-with-shafikul/shafikul_cli.git
 cd shafikul-cli
 pip install -e .
+```
+
+## CLI help
+```sh
+shafikul --help
 ```
 
 ## Show version
@@ -52,7 +58,8 @@ shafikul create app
 1: router <br/>
 2: models <br/>
 3: database <br/>
-4: html
+4: html <br/>
+5: structure
 </code>
 <br/>
 <br/>
@@ -67,15 +74,43 @@ Database creation also auto updates main.py and .env
 # Project Structure
 ```sh
 project_root/
-├── app/
-│   ├── models.py
-│   └── database.py
-├── router/
-│   └── users.py
-├── templates/
-│   └── index.html
-├── main.py
-└── .env
+│   .env
+│   .gitignore
+│   alembic.ini
+│   main.py
+│   README.md
+│   requirements.txt
+│   test.db
+│   
+├───app
+│   │   database.py
+│   │   models.py
+│           
+├───asset
+│   ├───css
+│   ├───images
+│   └───js
+├───migrations
+│   │   env.py
+│   │   README
+│   │   
+│   ├───versions
+│   │   │   b6bbf47f6a8a_create_users_table.py
+│           
+├───router
+│       users.py
+│       __init__.py
+│       
+├───static
+│   └───images
+│           logo.png
+│           
+├───templates
+│       index.html
+│       notfound.html
+│       
+└───utility
+        helper_function.py
 ```
 
 # Development
