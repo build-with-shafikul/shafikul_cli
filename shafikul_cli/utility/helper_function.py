@@ -1,4 +1,5 @@
 import shutil, os
+from importlib.resources import files
 from rich.console import Console
 
 
@@ -196,9 +197,8 @@ class User(Base):
 # static/images/logo.png file create
 # ==========================================
 def static_logo(file_nm: str):
-    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    shutil.copy(os.path.join(BASE_DIR, "asset", "logo.png"), file_nm)
-
+    logo_path = files("shafikul_cli.asset").joinpath("logo.png")
+    shutil.copy(logo_path, file_nm)
 
 # ==========================================
 # router/users.py file create
@@ -232,6 +232,7 @@ def index(file_nm: str):
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shafikul FastAPI App</title>
+    <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>

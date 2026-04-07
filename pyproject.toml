@@ -1,3 +1,37 @@
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "shafikul-cli"
+version = "2.0.0"
+description = "CLI tool for FastAPI scaffolding with router, models, database, and templates."
+readme = "README.md"
+requires-python = ">=3.9"
+
+authors = [
+  { name = "Md Shafikul Islam", email = "buildwithshafikul@gmail.com" }
+]
+
+dependencies = [
+  "typer",
+  "rich",
+  "keyboard",
+  "pyautogui",
+  "pyperclip"
+]
+
+[project.urls]
+Homepage = "https://github.com/build-with-shafikul/shafikul_cli"
+
+[project.scripts]
+shafikul = "shafikul_cli.main:app"
+
+# 🔥 package auto detect
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["shafikul_cli*"]
+
+# 🔥 asset include (VERY IMPORTANT)
+[tool.setuptools.package-data]
+"shafikul_cli" = ["asset/*.png"]
