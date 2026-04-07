@@ -1,38 +1,33 @@
-name: Publish Python Package to TestPyPI
+name: Publish to PyPI
 
 on:
   push:
-    branches:
-      - master
-    paths:
-      - 'setup.py'
-      - 'shafik.py'
-      - 'README.md'
-      - '**/*.py'
+    tags:
+      - "v*"
 
 jobs:
-  build-and-publish:
+  publish:
     runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write   # REQUIRED for OIDC
+      contents: read
+
     steps:
-      - uses: actions/checkout@v3
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: "3.12" 
+          python-version: "3.x"
 
       - name: Install build tools
         run: |
-          python -m pip install --upgrade pip build twine
+          python -m pip install --upgrade build
 
       - name: Build package
         run: python -m build
 
-      # - name: Publish to TestPyPI
-      #   env:
-      #     TWINE_USERNAME: __token__
-      #     TWINE_PASSWORD: ${{ secrets.TEST_PYPI_API_TOKEN }}
-      #   run: python -m twine upload --repository testpypi dist/*
-      # python -m twine upload --repository testpypi dist/* -u __token__ -p <TEST_PYPI_API_TOKEN>
-      # python -m twine upload dist/* -u __token__ -p <PYPI_API_TOKEN>
-# python -m twine upload dist/* -u __token__ -p  <PYPI_API_TOKEN>
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
