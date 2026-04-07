@@ -3,8 +3,8 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "shafikul-cli"
-version = "2.0.1"
+name = "shafikul_cli"
+version = "2.0.0"
 description = "CLI tool for FastAPI scaffolding with router, models, database, and templates."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -25,7 +25,7 @@ dependencies = [
 Homepage = "https://github.com/build-with-shafikul/shafikul_cli"
 
 [project.scripts]
-shafikul = "shafikul_cli.main:app"
+shafikul_cli = "shafikul_cli.main:app"
 
 # 🔥 package auto detect
 [tool.setuptools.packages.find]

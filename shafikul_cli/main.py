@@ -19,7 +19,6 @@ from shafikul_cli.utility.helper_function import edit_migration_env
 app = typer.Typer(help="Shafikul CLI for FastAPI")
 create_app_cli = typer.Typer(help="Create resources")
 app.add_typer(create_app_cli, name="create")
-
 console = Console()
 
 # =========================================================
@@ -42,19 +41,14 @@ def show_banner():
 # =========================================================
 @app.callback(invoke_without_command=True)
 def show_option_command(
+    ctx: typer.Context,
     version: bool = typer.Option(
-        False,
-        "--version",
-        "-V",
-        "-v",
+        False, "--version", "-V", "-v",
         help="Show CLI version",
         is_eager=True,
     ),
     about: bool = typer.Option(
-        False,
-        "--about",
-        "-a",
-        "-A",
+        False, "--about", "-A", "-a",
         help="Show information about Shafikul CLI",
         is_eager=True,
     ),
@@ -70,7 +64,12 @@ def show_option_command(
         console.print("[bold]GitHub:[/] https://github.com/build-with-shafikul/shafikul_cli")
         console.print("[bold]License:[/] MIT License\n")
         raise typer.Exit()
-
+    
+    # 👉 যদি কোনো command না দেয়
+    if ctx.invoked_subcommand is None:
+        typer.echo(ctx.get_help())
+        raise typer.Exit()
+    
 
 # =========================================================
 # 🛠 CREATE APP

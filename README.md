@@ -23,34 +23,34 @@ It helps you generate routers, models, database connections, HTML templates, ful
 Install from PyPI:
 
 ```bash
-pip install shafikul-cli
+pip install shafikul_cli
 ```
 
 Or Locally (editable):
 ```sh
 git clone https://github.com/build-with-shafikul/shafikul_cli.git
-cd shafikul-cli
+cd shafikul_cli
 pip install -e .
 ```
 
 ## CLI help
 ```sh
-shafikul --help
+shafikul_cli --help
 ```
 
 ## Show version
 ```sh
-shafikul --version
+shafikul_cli --version
 ```
 
 ## About CLI
 ```sh
-shafikul --about
+shafikul_cli --about
 ```
 
 ## Create resources
 ```sh
-shafikul create app
+shafikul_cli create app
 ```
 
 ### Interactive Option
