@@ -116,8 +116,9 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     if exc.status_code == 404:
         return templates.TemplateResponse(
-            'notfound.html',
-            {'request': request},
+            request=request,
+            name = 'notfound.html',
+            context={'request': request},
             status_code=404
         )
     return JSONResponse(
@@ -131,8 +132,9 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 @app.get('/', response_class=HTMLResponse)
 def index(request: Request):
     return templates.TemplateResponse(
-        "index.html",
-        {"request": request}
+        request=request,
+        name="index.html",
+        context={"request": request}
     )
 
 """)
