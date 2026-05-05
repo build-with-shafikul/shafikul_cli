@@ -4,7 +4,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-2.1.4-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.1.5-blue?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.9+-green?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-purple?style=flat-square)
 [![GitHub](https://img.shields.io/badge/GitHub-build--with--shafikul-black?style=flat-square&logo=github)](https://github.com/build-with-shafikul/shafikul_cli)
@@ -294,7 +294,7 @@ pip install shafikul_cli
 ### Port 8000 already in use
 Change the port in `main.py`:
 ```python
-uvicorn.run("main:app", host="127.0.0.1", port=8001, reload=True)
+uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
 ```
 
 ### Database migration failed
@@ -308,7 +308,7 @@ alembic upgrade head
 
 ## 📄 License
 
-MIT License — See [LICENSE](LICENSE) for details.
+MIT License — See [LICENSE](https://github.com/build-with-shafikul/shafikul_cli?tab=MIT-1-ov-file) for details.
 
 ---
 
