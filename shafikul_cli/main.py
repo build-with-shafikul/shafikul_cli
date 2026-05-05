@@ -1,6 +1,5 @@
-import os
+import os, subprocess
 import typer
-import sys 
 from typing import Optional
 from rich.console import Console
 from rich.panel import Panel
@@ -164,14 +163,23 @@ def create_app():
     # ==========================================
     user_table_autogenerate()
 
-    console.print(
+    # 🔥 prompt user
+    answer = input("🚀 Do you want to start server? (y/n): ").strip().lower()
 
-Panel(
-    "[bold underline cyan]uvicorn main:app --reload[/]",
-    title="🌐 Running Server",
-    border_style="green"
-)
-)
+    if answer == "y":
+        console.print(
+            Panel(
+                "[bold underline cyan]uvicorn main:app --reload[/]",
+                title="🌐 Running Server",
+                border_style="green"
+            )
+        )
+
+        subprocess.run([
+            "uvicorn",
+            "main:app",
+            "--reload"
+        ])
 
 
 if __name__ == "__main__":
