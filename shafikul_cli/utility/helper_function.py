@@ -17,8 +17,25 @@ def get_version():
 # .env file create
 # ==========================================
 def env(file_nm: str):
+    current_version = get_version()
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write(f"""
+APP_VERSION={current_version}
+DATABASE_URL="sqlite:///./test.db"  
+ALLOW_ORIGIN=[*]
+ALLOW_METHODS=[*]
+ALLOW_HEADERS=[*]
+                    
+""")
+
+# ==========================================
+# .env.example file create
+# ==========================================
+def env_example(file_nm: str):
+    current_version = get_version()
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
+APP_VERSION=
 DATABASE_URL="sqlite:///./test.db"  
 ALLOW_ORIGIN=[*]
 ALLOW_METHODS=[*]
@@ -71,6 +88,30 @@ def readme(file_nm: str):
 # ==========================================
 def mainfile(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""from config.app import app
+
+# =================================
+# ADD API route 
+# =================================
+from router.api import users
+
+app.include_router(users.router)
+
+# =================================
+# ADD WEB route 
+# =================================
+from router.web import public
+from router.web import auth
+from router.web import error
+
+""")
+
+
+# ==========================================
+# app/database.py file create
+# ==========================================
+def config_app(file_nm: str):
+     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 import os
 from fastapi import FastAPI,Request
@@ -78,10 +119,8 @@ from fastapi.responses import HTMLResponse,JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.exceptions import HTTPException as StarletteHTTPException
 from dotenv import load_dotenv
 from pathlib import Path
-from router import users
 
 load_dotenv()
 app = FastAPI()
@@ -98,50 +137,16 @@ app.add_middleware(
 )
 
 # =================================
-# Include Router
-# =================================
-app.include_router(users.router)
-
-# =================================
 # Template Dir & Static Dir
 # =================================
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
-# =================================
-# 404 Route 
-# =================================
-@app.exception_handler(StarletteHTTPException)
-async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    if exc.status_code == 404:
-        return templates.TemplateResponse(
-            request=request,
-            name = 'notfound.html',
-            context={'request': request},
-            status_code=404
-        )
-    return JSONResponse(
-         status_code=exc.status_code,
-        content={"detail": exc.detail},
-    )
-
-# =================================
-# Route Start ... 
-# =================================
-@app.get('/', response_class=HTMLResponse)
-def index(request: Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={"request": request}
-    )
-
 """)
-
-
+ 
 # ==========================================
-# app/database file create
+# app/database.py file create
 # ==========================================
 def database(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
@@ -211,9 +216,9 @@ def static_logo(file_nm: str):
     shutil.copy(logo_path, file_nm)
 
 # ==========================================
-# router/users.py file create
+# router/api/users.py file create
 # ==========================================
-def users_route(file_nm: str):
+def api_user_route(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 from fastapi import APIRouter
@@ -229,49 +234,92 @@ def index():
 
 """)
 
+# ==========================================
+# router/web/auth.py file create
+# ==========================================
+def web_auth_route(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+from config.app import app, templates, os, HTMLResponse, Request
+
+@app.get('/other', response_class=HTMLResponse)
+def other(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"request": request, "version": os.getenv("APP_VERSION")}
+    )
+""")
+
+# ==========================================
+# router/web/error.py file create
+# ==========================================
+def web_error_route(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+from config.app import app, templates, Request, JSONResponse
+from starlette.exceptions import HTTPException as NotFoundException
+
+@app.exception_handler(NotFoundException)
+async def http_exception_handler(request: Request, exc: NotFoundException):
+    if exc.status_code == 404:
+        return templates.TemplateResponse(
+            request=request,
+            name = 'notfound.html',
+            context={'request': request},
+            status_code=404
+        )
+    return JSONResponse(
+         status_code=exc.status_code,
+        content={"detail": exc.detail},
+    )
+
+""")
+
+# ==========================================
+# router/web/public.py file create
+# ==========================================
+def web_public_route(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+from config.app import app, templates, os, HTMLResponse, Request
+
+@app.get('/', response_class=HTMLResponse)
+def index(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"request": request, "version": os.getenv("APP_VERSION")}
+    )
+
+""")
 
 # ==========================================
 # templates/index.html file create
 # ==========================================
 def index(file_nm: str):
-    current_version = get_version()
     with open(file_nm, "w", encoding="utf-8") as f:
-            f.write(f"""
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shafikul FastAPI App {current_version} </title>
-    <link rel="shortcut icon" href="{{{{ url_for('static', path='images/logo.png') }}}}" type="image/x-icon">
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        // Tailwind config for custom transitions or dark mode
-        tailwind.config = {{
-          darkMode: 'class',
-        }}
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap');
-        body {{
-          font-family: 'Plus Jakarta Sans', sans-serif; 
-        }}
-    </style>
-</head>
+            f.write("""
+{% extends 'layouts/main.html' %}
 
-<body class="bg-slate-100 dark:bg-slate-950 transition-colors duration-500">
+{% block title %}{{ version }}{% endblock %}
+
+{% block main_container %}
+<div class="bg-slate-100 dark:bg-slate-950 transition-colors duration-500">
 
     <div class="fixed inset-0 -z-10 overflow-hidden">
-        <div class="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-purple-500/30 rounded-full blur-[120px] animate-pulse"></div>
+        <div
+            class="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-purple-500/30 rounded-full blur-[120px] animate-pulse">
+        </div>
         <div class="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-blue-500/30 rounded-full blur-[120px]"></div>
     </div>
 
     <!-- Main Container -->
     <div class="min-h-screen flex flex-col items-center justify-center p-6">
-        
+
         <!-- Dark Mode Toggle -->
-        <button onclick="document.documentElement.classList.toggle('dark')" class="absolute top-5 right-5 p-2 bg-white/20 dark:bg-gray-800/30 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-full shadow-lg hover:scale-110 transition-transform">
+        <button onclick="document.documentElement.classList.toggle('dark')"
+            class="absolute top-5 right-5 p-2 bg-white/20 dark:bg-gray-800/30 backdrop-blur-md border border-white/20 dark:border-white/10 rounded-full shadow-lg hover:scale-110 transition-transform">
             <span class="dark:hidden">🌙</span>
             <span class="hidden dark:inline">☀️</span>
         </button>
@@ -283,28 +331,34 @@ def index(file_nm: str):
                     border border-white/40 dark:border-white/10
                     shadow-[0_8px_32px_0_rgba(31,38,135,0.2)]
                     text-center transform transition-all hover:shadow-2xl">
-            
+
             <!-- Icon And Logo -->
             <div class="inline-flex p-3 rounded-2xl bg-indigo-500/20 mb-6">
-                <svg class="w-10 h-10 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                <svg class="w-10 h-10 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                 </svg>
             </div>
 
-            <h1 class="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-300 dark:to-purple-300 bg-clip-text text-transparent mb-4">
+            <h1
+                class="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-300 dark:to-purple-300 bg-clip-text text-transparent mb-4">
                 Shafikul FastAPI
             </h1>
-            
+
             <p class="text-slate-600 dark:text-slate-300 mb-8 leading-relaxed">
-                Build blazing fast APIs with the power of Python and modern UI design. High performance, easy to code, ready for production.
+                Build blazing fast APIs with the power of Python and modern UI design. High performance, easy to code,
+                ready for production.
             </p>
 
             <div class="space-y-4">
-                <a href="#" class="block w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1">
+                <a href="#"
+                    class="block w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1">
                     Get Started
                 </a>
-                
-                <a href="#" class="block w-full py-3 px-6 bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 text-slate-800 dark:text-white font-semibold rounded-xl border border-white/20 transition-all">
+
+                <a href="#"
+                    class="block w-full py-3 px-6 bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 text-slate-800 dark:text-white font-semibold rounded-xl border border-white/20 transition-all">
                     Documentation
                 </a>
             </div>
@@ -315,8 +369,9 @@ def index(file_nm: str):
                     <span class="w-2 h-2 bg-green-500 rounded-full animate-ping"></span>
                     <span class="text-xs font-medium text-green-700 dark:text-green-400">API Live</span>
                 </div>
-                <div class="flex items-center gap-2 px-3 py-1 bg-blue-500/20 rounded-full text-blue-700 dark:text-blue-400">
-                    <span class="text-xs font-medium italic underline">v{ current_version }</span>
+                <div
+                    class="flex items-center gap-2 px-3 py-1 bg-blue-500/20 rounded-full text-blue-700 dark:text-blue-400">
+                    <span class="text-xs font-medium italic underline">v{{ version }}</span>
                 </div>
             </div>
         </div>
@@ -326,10 +381,9 @@ def index(file_nm: str):
         </p>
     </div>
 
-</body>
-</html>
+</div>
+{% endblock %}
 """)
-
 
 # ==========================================
 # templates/notfound.html file create
@@ -1445,6 +1499,83 @@ html, body, .wrapper {
 </html>
 """)
 
+# ==========================================
+# templates/layouts/main.html file create
+# ==========================================
+def main_layout(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shafikul FastAPI App v{% block title %}1.0.0{% endblock %}</title>
+    <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
+
+    {% block add_head %}{% endblock %}
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap');
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- ADD Navbar -->
+
+    <!-- Main Content Block -->
+    <main class="main_container">
+        {% block main_container %}
+        <!-- Child templates -->
+        {% endblock %}
+    </main>
+
+    <!-- ADD Footer -->
+    <footer>
+        {% block add_footer %}{% endblock %}
+    </footer>
+
+    {% block add_js %}{% endblock %}
+</body>
+
+</html>
+""")
+            
+# ==========================================
+# templates/layouts/auth.html file create
+# ==========================================
+def auth_layout(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Auth{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='auth.css') }}">
+</head>
+<body class="auth-page">
+    <div class="auth-container">
+        {% block content %}
+        <!-- Auth pages এর কন্টেন্ট এখানে আসবে -->
+        {% endblock %}
+    </div>
+</body>
+</html>
+""")
+            
 
 # ==========================================
 # utility/helper_function.py file create

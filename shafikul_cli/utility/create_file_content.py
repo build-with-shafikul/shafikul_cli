@@ -8,6 +8,9 @@ def file_inside_content(file_name: str):
     if file_name == '.env':
         Hfn.env(file_name)
 
+    if file_name == '.env.example':
+        Hfn.env_example(file_name)
+
     if file_name == '.gitignore':
         Hfn.gitignore(file_name)
     
@@ -20,20 +23,38 @@ def file_inside_content(file_name: str):
     if file_name == 'main.py':
         Hfn.mainfile(file_name)
     
+    if file_name == 'config/app.py':
+        Hfn.config_app(file_name)
+    
     if file_name == 'app/database.py':
         Hfn.database(file_name)
     
     if file_name == 'app/models.py':
         Hfn.models(file_name)
     
-    if file_name == 'router/users.py':
-        Hfn.users_route(file_name)
+    if file_name == 'router/api/users.py':
+        Hfn.api_user_route(file_name)
+    
+    if file_name == 'router/web/auth.py':
+        Hfn.web_auth_route(file_name)
+    
+    if file_name == 'router/web/error.py':
+        Hfn.web_error_route(file_name)
+    
+    if file_name == 'router/web/public.py':
+        Hfn.web_public_route(file_name)
     
     if file_name == 'templates/index.html':
         Hfn.index(file_name)
     
     if file_name == 'templates/notfound.html':
         Hfn.notfound(file_name)
+    
+    if file_name == 'templates/layouts/main.html':
+        Hfn.main_layout(file_name)
+    
+    if file_name == 'templates/layouts/auth.html':
+        Hfn.auth_layout(file_name)
     
     if file_name == 'utility/helper_function.py':
         Hfn.helper_function(file_name)
