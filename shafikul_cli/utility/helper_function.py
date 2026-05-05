@@ -72,6 +72,9 @@ jinja2
 uvicorn[standerd]
 python-dotenv
 itsdangerous
+python-multipart
+argon2-cffi
+passlib[bcrypt]
 """)
 
 # ==========================================
@@ -124,8 +127,8 @@ def config_app(file_nm: str):
      with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 import os
-from fastapi import FastAPI,Request, Form, Query
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi import FastAPI,Request,HTTPException
+from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
@@ -286,7 +289,13 @@ def index():
 def web_auth_route(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-from config.app import app, templates, os, HTMLResponse, Request, Form, RedirectResponse
+from config.app import app, templates, os, Request,HTMLResponse,RedirectResponse
+from fastapi import Form,Depends
+from sqlalchemy.orm import Session
+from app.database import get_db
+from app.models import User
+from utility.helper_function import hash_password, verify_password
+import random, uuid
 
 @app.get('/login', response_class=HTMLResponse)
 def login(request: Request):
@@ -297,14 +306,39 @@ def login(request: Request):
     )
 
 @app.post('/login')
-async def logged_in(request: Request, username:str = Form(...), password: str = Form(...)):
-    if username != 'admin' or password != 'admin':
-        return {
-            'error': 'invalied credentional'
-        }
-    request.session['user'] = username
+async def logged_in(
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    form_data = {
+        "email": email
+    }
 
-    return RedirectResponse(url="/dashboard", status_code=302)
+    # 1) user find by email
+    user = db.query(User).filter(User.email == email).first()
+    
+    if not user:
+        return templates.TemplateResponse("pages/auth/login.html", {
+            "request": request,
+            "error": "Invalid email or password",
+            "form_data": form_data
+        })
+
+    # 3) password verify (argon2 / passlib)
+    if not verify_password(password, user.password):
+        return templates.TemplateResponse("pages/auth/login.html", {
+            "request": request,
+            "error": "Invalid email or password",
+            "form_data": form_data
+        })
+
+    # 4) session set
+    request.session["user"] = {"username": user.username, "name": user.name}
+
+    # 5) redirect
+    return RedirectResponse("/dashboard", status_code=302)
 
 @app.get('/signup', response_class=HTMLResponse)
 def registater(request: Request):
@@ -314,17 +348,76 @@ def registater(request: Request):
         context={"request": request, "version": os.getenv("APP_VERSION")}
     )
 
+@app.post('/signup')
+async def signup(
+    request: Request, 
+    name:str = Form(...),
+    email:str = Form(...),
+    password:str = Form(...),
+    re_password:str = Form(...),
+    db: Session = Depends(get_db)
+    ):
+    form_data = {
+        "name": name,
+        "email": email
+    }
+
+    # 1) password match
+    if password != re_password:
+        return templates.TemplateResponse("pages/auth/registater.html", {
+            "request": request,
+            "error": "Passwords do not match",
+            "form_data": form_data
+        })
+
+    # 2) email exists
+    if db.query(User).filter(User.email == email).first():
+        return templates.TemplateResponse("pages/auth/registater.html", {
+            "request": request,
+            "error": "Email already registered",
+            "form_data": form_data
+        })
+
+    # username generate
+    username = f"{uuid.uuid4()}_{random.randint(33,9999)}"
+
+    # 3) hash password
+    hashed = hash_password(password)
+
+    # 4) create user
+    user = User(
+        username=username,
+        name=name,
+        email=email,
+        password=hashed
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    # 5) session login
+    request.session["user"] = {"username": user.username, "name": name}
+
+    return RedirectResponse("/dashboard", status_code=302)
+
 @app.get('/logout')
 async def logout(request: Request):
     request.session.clear()
     return RedirectResponse(url="/login", status_code=302)
 
 @app.get('/dashboard', response_class=HTMLResponse)
-def dashboard(request: Request):
+def dashboard(request: Request,db: Session = Depends(get_db)):
+    users = db.query(User).all()
+
     return templates.TemplateResponse(
         request=request,
         name="pages/authenticated/dashboard.html",
-        context={"request": request, "version": os.getenv("APP_VERSION")}
+        context={
+            "request": request,
+            "version": os.getenv("APP_VERSION"),
+            "users": users 
+        }
     )
 
 """)
@@ -378,7 +471,19 @@ def index(request: Request):
 def helper_function(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-import os
+from passlib.context import CryptContext
+
+# Argon2 use (no length limit)
+pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
+
+def hash_password(password: str) -> str:
+    "Password hash  (SHA256 no use)"
+    return pwd_context.hash(password)
+
+def verify_password(plain: str, hashed: str) -> bool:
+    "Password verify"
+    return pwd_context.verify(plain, hashed)
+
 """)
 
 # ==========================================
@@ -439,12 +544,12 @@ def index(file_nm: str):
             </p>
 
             <div class="space-y-4">
-                <a href="#"
+                <a href="/signup"
                     class="block w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1">
                     Get Started
                 </a>
 
-                <a href="#"
+                <a href="/login"
                     class="block w-full py-3 px-6 bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 text-slate-800 dark:text-white font-semibold rounded-xl border border-white/20 transition-all">
                     Documentation
                 </a>
@@ -950,21 +1055,51 @@ def auth_layout(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Auth{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', path='auth.css') }}">
+    <title>Shafikul - {% block title %}Auth Page{% endblock %}</title>
+    <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
+
+    {% block add_head %}{% endblock %}
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap');
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+    </style>
 </head>
-<body class="auth-page">
-    <div class="auth-container">
-        {% block content %}
-        <!-- Auth pages এর কন্টেন্ট এখানে আসবে -->
+
+<body>
+    <!-- ADD Navbar -->
+
+    <!-- Main Content Block -->
+    <main class="main_container">
+        {% block main_container %}
+        <!-- Child templates -->
         {% endblock %}
-    </div>
+    </main>
+
+    <!-- ADD Footer -->
+    <footer>
+        {% block add_footer %}{% endblock %}
+    </footer>
+
+    {% block add_js %}{% endblock %}
 </body>
+
 </html>
+
 """)
             
 # ==========================================
@@ -972,46 +1107,48 @@ def auth_layout(file_nm: str):
 # ==========================================
 def dashboard(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
-            f.write("""
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Premium Glassy Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-            min-height: 100vh;
-        }
-        .glass {
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-    </style>
-</head>
-<body class="text-gray-100 p-4 md:p-8">
+            f.write("""{% extends 'layouts/auth.html' %}
 
+{% block title %}
+Dashboard
+{% endblock %}
+
+{% block add_head %}
+<style>
+    .dashboard {
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+        min-height: 100vh;
+    }
+
+    .glass {
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+</style>
+{% endblock %}
+
+{% block main_container %}
+
+<div class="text-gray-100 p-4 md:p-8 dashboard">
     <div class="max-w-7xl mx-auto flex flex-col md:flex-row gap-6">
-        
+
         <!-- Sidebar -->
         <aside class="glass w-full md:w-64 rounded-3xl p-6 flex flex-col gap-8">
             <div class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
-                Nexus UI
+                Shafikul Admin UI v{{version}}
             </div>
             <nav class="flex flex-col gap-4">
                 <a href="#" class="flex items-center gap-3 p-3 bg-white/10 rounded-xl border border-white/10">
                     <span>📊</span> Dashboard
                 </a>
-                <a href="#" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
+                <!-- <a href="#" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
                     <span>💰</span> Analytics
                 </a>
                 <a href="#" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
                     <span>⚙️</span> Settings
-                </a>
+                </a> -->
                 <a href="/logout" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
                     <span>🔓</span> Logout
                 </a>
@@ -1020,18 +1157,68 @@ def dashboard(file_nm: str):
 
         <!-- Main Content -->
         <main class="flex-1 flex flex-col gap-6">
-            
+
             <!-- Header -->
             <header class="glass rounded-3xl p-6 flex justify-between items-center">
                 <div>
-                    <h1 class="text-2xl font-semibold">Welcome back, Safwan!</h1>
+                    <h1 class="text-2xl font-semibold">Welcome back, {{ request.session.user.name }}</h1>
                     <p class="text-gray-400 text-sm">Here's what's happening today.</p>
                 </div>
-                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-pink-500 to-yellow-500 border-2 border-white/20"></div>
+                <div
+                    class="h-12 w-12 rounded-full bg-gradient-to-tr from-pink-500 to-yellow-500 border-2 border-white/20">
+                </div>
             </header>
 
-            <!-- Stats Grid -->
-            <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- 🔝 Header -->
+            <div class="flex justify-between items-center">
+                <h1 class="text-2xl md:text-3xl font-bold tracking-wide">
+                    Dashboard
+                </h1>
+                <span class="text-sm text-gray-400">
+                    v{{ version }}
+                </span>
+            </div>
+
+            <!-- 👤 Logged user -->
+            <div class="glass p-4 rounded-2xl flex justify-between items-center">
+                <div>
+                    <p class="text-sm text-gray-400">Logged in as</p>
+                    <h2 class="text-lg font-semibold">{{ request.session.user.username }}</h2>
+                </div>
+                <a href="/logout" class="text-sm px-4 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/40 transition">
+                    Logout
+                </a>
+            </div>
+
+            <!-- 📊 Stats Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="glass p-5 rounded-2xl">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-pink-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400 text-sm">Total Users</p>
+                    <h2 class="text-2xl font-bold mt-1">{{ users|length }}</h2>
+                </div>
+
+                <div class="glass p-5 rounded-2xl">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-blue-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400 text-sm">Active</p>
+                    <h2 class="text-2xl font-bold mt-1">
+                        {{ users | selectattr("is_active") | list | length }}
+                    </h2>
+                </div>
+
+                <div class="glass p-5 rounded-2xl">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-purple-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400 text-sm">New Users</p>
+                    <h2 class="text-2xl font-bold mt-1">+{{ users|length }}</h2>
+                </div>
+
+                <div class="glass p-5 rounded-2xl">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-pink-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400 text-sm">Status</p>
+                    <h2 class="text-green-400 font-semibold mt-1">Online</h2>
+                </div>
+
+                <!-- Other Demo Info -->
                 <div class="glass p-6 rounded-3xl relative overflow-hidden">
                     <div class="absolute -top-4 -right-4 h-24 w-24 bg-blue-500/20 rounded-full blur-2xl"></div>
                     <p class="text-gray-400">Total Revenue</p>
@@ -1050,27 +1237,64 @@ def dashboard(file_nm: str):
                     <h2 class="text-3xl font-bold mt-2">3.42%</h2>
                     <span class="text-gray-400 text-sm">Stable</span>
                 </div>
-            </section>
+            </div>
 
-            <!-- Chart/Table Area -->
-            <section class="glass rounded-3xl p-8 h-80 flex flex-col justify-center items-center border border-white/5">
-                <div class="text-center">
-                    <p class="text-gray-500 italic">Visual Chart Placeholder</p>
-                    <div class="mt-4 flex gap-2 items-end">
-                        <div class="w-8 h-32 bg-blue-500/40 rounded-t-lg"></div>
-                        <div class="w-8 h-48 bg-purple-500/60 rounded-t-lg"></div>
-                        <div class="w-8 h-24 bg-pink-500/40 rounded-t-lg"></div>
-                        <div class="w-8 h-56 bg-indigo-500/80 rounded-t-lg"></div>
-                        <div class="w-8 h-40 bg-blue-400/50 rounded-t-lg"></div>
+            <!-- 📈 Chart Section -->
+            <section class="glass rounded-3xl p-8 flex flex-col justify-center items-center border border-white/5">
+                <p class="text-gray-500 italic">User Activity</p>
+
+                <div class="mt-6 flex gap-3 items-end">
+                    {% for u in users[:6] %}
+                    <div class="w-8 rounded-t-xl bg-gradient-to-t from-blue-500 to-purple-500 opacity-70 hover:opacity-100 transition"
+                        style="height: {{ (loop.index * 20) + 40 }}px">
                     </div>
+                    {% endfor %}
                 </div>
             </section>
 
+            <!-- 📋 User Table -->
+            <section class="glass rounded-3xl p-6 overflow-x-auto">
+                <h2 class="text-lg font-semibold mb-4">Users</h2>
+
+                <table class="w-full text-sm">
+                    <thead class="text-gray-400 border-b border-white/10">
+                        <tr>
+                            <th class="text-left py-2">#</th>
+                            <th class="text-left py-2">Name</th>
+                            <th class="text-left py-2">Email</th>
+                            <th class="text-left py-2">Status</th>
+                            <th class="text-left py-2">Joined</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for user in users %}
+                        <tr class="border-b border-white/5 hover:bg-white/5 transition">
+                            <td class="py-2">{{ user.id }}</td>
+                            <td>{{ user.name }}</td>
+                            <td class="text-gray-400">{{ user.email }}</td>
+
+                            <td>
+                                {% if user.is_active %}
+                                <span class="text-green-400">Active</span>
+                                {% else %}
+                                <span class="text-red-400">Inactive</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="text-gray-500">
+                                {{ user.created_at.strftime('%Y-%m-%d') }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
         </main>
     </div>
 
-</body>
-</html>
+</div>
+{% endblock %}
 """)
             
 # ==========================================
@@ -1157,7 +1381,7 @@ Login
 
 {% block main_container %}
 <div class="light-mode">
-    <div id="app"
+    <div 
         class="min-h-screen flex items-center justify-center px-4 py-8 transition-colors duration-500 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
 
         <!-- Animated background orbs -->
@@ -1209,27 +1433,11 @@ Login
                     </p>
                 </div>
 
-                <!-- Form -->
+{% if error %}
+    <p style="color:red;">{{ error }}</p>
+{% endif %}
                  <!-- onsubmit="handleSubmit(event)" -->
                 <form action="/login" method="post" id="loginForm" class="space-y-5">
-
-                    <!-- username -->
-                    <div class="animate-slide-in delay-1">
-                        <label class="block text-sm font-semibold mb-2 text-gray-700">
-                            Email Address
-                        </label>
-                        <div class="relative">
-                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" fill="none"
-                                stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                            </svg>
-                            <input type="text" name="username" placeholder="admin"
-                                class="w-full pl-12 pr-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="admin"
-                                required />
-                        </div>
-                        <span class="error-text text-red-500 text-sm mt-1 hidden"></span>
-                    </div>
 
                     <!-- Email -->
                     <div class="animate-slide-in delay-1">
@@ -1243,7 +1451,7 @@ Login
                                     d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                             </svg>
                             <input type="email" name="email" placeholder="you@example.com"
-                                class="w-full pl-12 pr-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
+                                class="w-full pl-12 pr-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="{{ form_data.email if form_data else '' }}"
                                  />
                         </div>
                         <span class="error-text text-red-500 text-sm mt-1 hidden"></span>
@@ -1267,7 +1475,7 @@ Login
                                     d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                             </svg>
                             <input type="password" name="password" placeholder="••••••••"
-                                class="w-full pl-12 pr-12 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="admin"
+                                class="w-full pl-12 pr-12 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
                                 required />
                             <button type="button" onclick="togglePasswordVisibility(this)"
                                 class="absolute right-4 top-1/2 -translate-y-1/2 transition-colors text-gray-500 hover:text-gray-700 cursor-pointer"
@@ -1346,7 +1554,14 @@ Login
         </div>
     </div>
 </div>
-
+<script>
+    function togglePasswordVisibility(button) {
+        const input = button.previousElementSibling;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        button.textContent = isPassword ? '👁️' : '👁️‍🗨️';
+    }
+</script>
 {% endblock %}
 """)
 
@@ -1355,8 +1570,7 @@ Login
 # ==========================================
 def registater(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
-            f.write("""
-{% extends 'layouts/main.html' %}
+            f.write("""{% extends 'layouts/main.html' %}
 
 {% block title %}
 signup
@@ -1456,17 +1670,19 @@ signup
                         Join us today and unlock amazing features
                     </p>
                 </div>
-
+        {% if error %}
+            <p style="color:red;">{{ error }}</p>
+        {% endif %}
                 <!-- Form -->
-                <form onsubmit="handleSubmit(event)" id="signupForm" class="space-y-5">
+                <form action="/signup" method="post" id="signupForm" class="space-y-5">
 
                     <!-- Full Name -->
                     <div>
                         <label class="block text-sm font-semibold mb-2 text-gray-700">
                             Full Name
                         </label>
-                        <input type="text" name="fullName" placeholder="John Doe"
-                            class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
+                        <input type="text" name="name" placeholder="John Doe"
+                            class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="{{ form_data.name if form_data else '' }}"
                             required />
                         <span class="error-text text-red-500 text-sm mt-1 hidden flex items-center gap-1"></span>
                     </div>
@@ -1477,7 +1693,7 @@ signup
                             Email Address
                         </label>
                         <input type="email" name="email" placeholder="you@example.com"
-                            class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
+                            class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="{{ form_data.email if form_data else '' }}"
                             required />
                         <span class="error-text text-red-500 text-sm mt-1 hidden flex items-center gap-1"></span>
                     </div>
@@ -1505,7 +1721,7 @@ signup
                             Confirm Password
                         </label>
                         <div class="relative">
-                            <input type="password" name="confirmPassword" placeholder="••••••••"
+                            <input type="password" name="re_password" placeholder="••••••••"
                                 class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none pr-10"
                                 required />
                             <button type="button" onclick="togglePasswordVisibility(this)"
@@ -1553,8 +1769,16 @@ signup
             </div>
         </div>
     </div>
-
 </div>
+
+<script>
+    function togglePasswordVisibility(button) {
+        const input = button.previousElementSibling;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        button.textContent = isPassword ? '👁️' : '👁️‍🗨️';
+    }
+</script>
 {% endblock %}
 """)
 

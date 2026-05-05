@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shafikul_cli"
-version = "2.0.2"
+version = "2.1.2"
 description = "CLI tool for FastAPI scaffolding with router, models, database, and templates."
 readme = "README.md"
 requires-python = ">=3.9"

@@ -143,7 +143,10 @@ def create_app():
         # "uvicorn[standard]",
         # "jinja2",
         # "sqlalchemy",
-        # "itsdangerous"
+        # "itsdangerous",
+        # "passlib[bcrypt]",
+        # "argon2-cffi",
+        # "python-multipart",
     ])
 
     # ==========================================
