@@ -43,22 +43,32 @@ def file_inside_content(file_name: str):
     
     if file_name == 'router/web/public.py':
         Hfn.web_public_route(file_name)
-    
-    if file_name == 'templates/index.html':
-        Hfn.index(file_name)
-    
-    if file_name == 'templates/notfound.html':
-        Hfn.notfound(file_name)
-    
+
+    if file_name == 'utility/helper_function.py':
+        Hfn.helper_function(file_name)
+
     if file_name == 'templates/layouts/main.html':
         Hfn.main_layout(file_name)
     
     if file_name == 'templates/layouts/auth.html':
         Hfn.auth_layout(file_name)
     
-    if file_name == 'utility/helper_function.py':
-        Hfn.helper_function(file_name)
+    if file_name == 'templates/pages/public/index.html':
+        Hfn.index(file_name)
     
+    if file_name == 'templates/pages/error/notfound.html':
+        Hfn.notfound(file_name)
+    
+    if file_name == 'templates/pages/authenticated/dashboard.html':
+        Hfn.dashboard(file_name)
+    
+    if file_name == 'templates/pages/auth/login.html':
+        Hfn.login(file_name)
+    
+    if file_name == 'templates/pages/auth/registater.html':
+        Hfn.registater(file_name)
+    
+
     if file_name == 'static/images/logo.png':
         Hfn.static_logo(file_name)
     

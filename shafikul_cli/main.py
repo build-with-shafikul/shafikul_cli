@@ -89,8 +89,11 @@ def create_app():
         "static/images",
         "router/web",
         "router/api",
-        "templates",
         "templates/layouts",
+        "templates/pages/auth",
+        "templates/pages/authenticated",
+        "templates/pages/error",
+        "templates/pages/public",
         "utility"
     ]
 
@@ -112,11 +115,14 @@ def create_app():
         "router/web/auth.py",
         "router/web/error.py",
         "router/web/public.py",
-        "templates/index.html",
-        "templates/notfound.html",
+        "utility/helper_function.py",
         "templates/layouts/main.html",
         "templates/layouts/auth.html",
-        "utility/helper_function.py"
+        "templates/pages/public/index.html",
+        "templates/pages/error/notfound.html",
+        "templates/pages/authenticated/dashboard.html",
+        "templates/pages/auth/login.html",
+        "templates/pages/auth/registater.html",
     ]
 
     for folder in folders:
@@ -136,7 +142,8 @@ def create_app():
         # "fastapi",
         # "uvicorn[standard]",
         # "jinja2",
-        # "sqlalchemy"
+        # "sqlalchemy",
+        # "itsdangerous"
     ])
 
     # ==========================================

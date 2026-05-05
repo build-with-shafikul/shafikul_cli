@@ -22,10 +22,11 @@ def env(file_nm: str):
             f.write(f"""
 APP_VERSION={current_version}
 DATABASE_URL="sqlite:///./test.db"  
-ALLOW_ORIGIN=[*]
-ALLOW_METHODS=[*]
-ALLOW_HEADERS=[*]
-                    
+ALLOW_ORIGIN=http://localhost:3000,http://localhost:8000
+ALLOW_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
+ALLOW_HEADERS=*
+SESSION_SECRET="my-custom_text"
+
 """)
 
 # ==========================================
@@ -34,13 +35,14 @@ ALLOW_HEADERS=[*]
 def env_example(file_nm: str):
     current_version = get_version()
     with open(file_nm, "w" ,encoding="utf-8") as f:
-            f.write("""
-APP_VERSION=
+            f.write(f"""
+APP_VERSION={current_version}
 DATABASE_URL="sqlite:///./test.db"  
-ALLOW_ORIGIN=[*]
-ALLOW_METHODS=[*]
-ALLOW_HEADERS=[*]
-                    
+ALLOW_ORIGIN=http://localhost:3000,http://localhost:8000
+ALLOW_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
+ALLOW_HEADERS=*
+SESSION_SECRET=""
+
 """)
 
 
@@ -58,7 +60,6 @@ alembic/
 alembic.ini
 """)
   
-            
 # ==========================================
 # requirements.txt file create
 # ==========================================
@@ -70,8 +71,8 @@ fastapi
 jinja2
 uvicorn[standerd]
 python-dotenv
+itsdangerous
 """)
-
 
 # ==========================================
 # README.md file create
@@ -88,7 +89,7 @@ def readme(file_nm: str):
 # ==========================================
 def mainfile(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
-            f.write("""from config.app import app
+            f.write("""from config.app import app, RedirectResponse, Request
 
 # =================================
 # ADD API route 
@@ -104,36 +105,83 @@ from router.web import public
 from router.web import auth
 from router.web import error
 
+# ======================
+#  session or authention debug korar jonno
+# ======================
+@app.get("/debug")
+async def debug(request: Request):
+    return {
+        "has_session_attr": hasattr(request, "session"),
+        "session": getattr(request, "session", None)
+    }
+
 """)
 
-
 # ==========================================
-# app/database.py file create
+# config/app.py file create
 # ==========================================
 def config_app(file_nm: str):
      with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 import os
-from fastapi import FastAPI,Request
-from fastapi.responses import HTMLResponse,JSONResponse
+from fastapi import FastAPI,Request, Form, Query
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from pathlib import Path
+from starlette.middleware.sessions import SessionMiddleware
+from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 app = FastAPI()
 
 # =================================
-# Add Middleware
+# If login => block path || ex: '/login'
+# =================================
+@app.middleware("http")
+async def already_loggedIn(request: Request, call_next):
+    user = request.session.get("user") 
+    blocked_paths = ["/login", "/signup"]
+
+    if request.url.path in blocked_paths and user:
+        return RedirectResponse("/dashboard", status_code=302)
+
+    return await call_next(request)
+
+# =================================
+# If not login => block path  || ex: '/logout'
+# =================================
+@app.middleware("http")
+async def protect_dashboard(request: Request, call_next):
+    user = request.session.get("user")
+    protected_paths = ["/dashboard", "/logout"]
+
+    if request.url.path in protected_paths and not user:
+        return RedirectResponse("/login", status_code=302)
+
+    return await call_next(request)
+
+# =================================
+# Add Middleware Only Web er jonno.
+# =================================
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("SESSION_SECRET", "super-secret-key"),
+    session_cookie="session",     
+    max_age=60 * 60 * 24,          
+    # https_only=True,   
+)
+
+# =================================
+# Add Middleware API ROUTE
 # =================================
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("ALLOW_ORIGIN"),
+    allow_origins=os.getenv("ALLOW_ORIGIN", ["*"]).split(","),
     allow_credentials=True,
-    allow_methods=os.getenv("ALLOW_METHODS"),
-    allow_headers=os.getenv("ALLOW_HEADERS")
+    allow_methods=os.getenv("ALLOW_METHODS", ["GET", "POST", "PUT", "DELETE"]).split(","),
+    allow_headers=os.getenv("ALLOW_HEADERS", ["*"]).split(",")
 )
 
 # =================================
@@ -181,7 +229,6 @@ def get_db():
         db.close()
 """)
 
-
 # ==========================================
 # app/models.py file create
 # ==========================================
@@ -206,7 +253,6 @@ class User(Base):
 # Add More Table ....
 
 """)
-
 
 # ==========================================
 # static/images/logo.png file create
@@ -240,15 +286,47 @@ def index():
 def web_auth_route(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-from config.app import app, templates, os, HTMLResponse, Request
+from config.app import app, templates, os, HTMLResponse, Request, Form, RedirectResponse
 
-@app.get('/other', response_class=HTMLResponse)
-def other(request: Request):
+@app.get('/login', response_class=HTMLResponse)
+def login(request: Request):
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name="pages/auth/login.html",
         context={"request": request, "version": os.getenv("APP_VERSION")}
     )
+
+@app.post('/login')
+async def logged_in(request: Request, username:str = Form(...), password: str = Form(...)):
+    if username != 'admin' or password != 'admin':
+        return {
+            'error': 'invalied credentional'
+        }
+    request.session['user'] = username
+
+    return RedirectResponse(url="/dashboard", status_code=302)
+
+@app.get('/signup', response_class=HTMLResponse)
+def registater(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/auth/registater.html",
+        context={"request": request, "version": os.getenv("APP_VERSION")}
+    )
+
+@app.get('/logout')
+async def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse(url="/login", status_code=302)
+
+@app.get('/dashboard', response_class=HTMLResponse)
+def dashboard(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/authenticated/dashboard.html",
+        context={"request": request, "version": os.getenv("APP_VERSION")}
+    )
+
 """)
 
 # ==========================================
@@ -265,7 +343,7 @@ async def http_exception_handler(request: Request, exc: NotFoundException):
     if exc.status_code == 404:
         return templates.TemplateResponse(
             request=request,
-            name = 'notfound.html',
+            name = 'pages/error/notfound.html',
             context={'request': request},
             status_code=404
         )
@@ -288,21 +366,30 @@ from config.app import app, templates, os, HTMLResponse, Request
 def index(request: Request):
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name="pages/public/index.html",
         context={"request": request, "version": os.getenv("APP_VERSION")}
     )
 
 """)
 
 # ==========================================
-# templates/index.html file create
+# utility/helper_function.py file create
+# ==========================================
+def helper_function(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+import os
+""")
+
+# ==========================================
+# templates/pages/public/index.html file create
 # ==========================================
 def index(file_nm: str):
     with open(file_nm, "w", encoding="utf-8") as f:
             f.write("""
 {% extends 'layouts/main.html' %}
 
-{% block title %}{{ version }}{% endblock %}
+{% block title %}v{{ version }}{% endblock %}
 
 {% block main_container %}
 <div class="bg-slate-100 dark:bg-slate-950 transition-colors duration-500">
@@ -386,1117 +473,421 @@ def index(file_nm: str):
 """)
 
 # ==========================================
-# templates/notfound.html file create
+# templates/pages/error/notfound.html file create
 # ==========================================
 def notfound(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>404 Not Found</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css?family=Roboto:700');
+{% extends 'layouts/main.html' %}
 
-:root {
-  --color-main: #004880;
-}
+{% block title %}
+Not Found
+{% endblock %}
 
-html, body, .wrapper {
-  position: relative;
-  
-  width: 100%;
-  height: 100%;
-  
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-.composition {
-  position: relative;
-  
-  width: 750px;
-  height: 400px;
-  
-  background-color: var(--color-main);
-  background-image: linear-gradient(to left, #072e61, #004880);
-  
-  overflow: hidden;
-}
-
-.layer-0 {
-  position: absolute;
-  z-index: 10;
-}
-.layer-1 {
-  position: absolute;
-  z-index: 15;
-}
-.layer-2 {
-  position: absolute;
-  z-index: 20;
-}
-
-.shelf {
-  position: absolute;
-  top: 150px;
-  left: 250px;
-}
-.shelf__side_left {
-  position: absolute;
-  top: 0;
-  left: 0;
-  
-  width: 500px;
-  height: 60px;
-  
-  background-color: #cdfffa;
-  
-  transform: skewY(-25deg);
-}
-.shelf__side_front {
-  position: absolute;
-  top: 137px;
-  left: 0;
-  
-  width: 70px;
-  height: 60px;
-  
-  background-color: #9dfbf3;
-  background-image: linear-gradient(160deg, #84fff2, #2f7fb2);
-  
-  border: 1px solid rgba(47, 127, 178, 0.5);
-  
-  transform: skewY(30deg);
-}
-.shelf__side_bottom {
-  position: absolute;
-  top: 43px;
-  left: 36px;
-  
-  width: 500px;
-  height: 73px;
-  
-  background-color: #7adbd5;
-  
-  transform: skewY(-25deg) skewX(44deg);
-}
-.shelf__side_right {
-  position: absolute;
-  top: 42px;
-  left: 70px;
-  
-  width: 500px;
-  height: 60px;
-  
-  background-color: #0b2f6c;
-  background-image: linear-gradient(0deg, #0b2f6c, #16598b);
-  
-  transform: skewY(-25deg);
-}
-
-.shelf__handle_top {
-  position: absolute;
-  top: 144px;
-  left: 17px;
-  
-  width: 30px;
-  height: 7px;
-  
-  background-color: #5ac8d3;
-  
-  transform: skewY(30deg) skewX(-50deg)
-}
-.shelf__handle_front {
-  position: absolute;
-  top: 149px;
-  left: 13px;
-  
-  width: 30px;
-  height: 10px;
-  
-  background-color: #71e7e4;
-  border: 1px solid rgba(47, 127, 178, 0.5);
-  
-  transform: skewY(30deg);
-}
-.shelf__handle_right {
-  position: absolute;
-  top: 155px;
-  left: 43px;
-  
-  width: 6px;
-  height: 10px;
-  
-  background-color: #287caa;
-  
-  transform: skewY(-30deg);
-}
-
-.shadow {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  
-  width: 150px;
-  height: 100%;
-  
-  background-image: linear-gradient(to right, rgba(1, 20, 61, 0), rgba(1, 20, 61, 0.8) 65%, rgba(1, 20, 61, 1));
-}
-
-.case {
-  position: absolute;
-  
-  transform: translateY(0);
-  transition: .3s transform ease-in;
-}
-.case:hover {
-  transform: translateY(-5px);
-}
-.case_1 {
-  top: -85px;
-  right: -470px;
-}
-.case_2 {
-  top: -82px;
-  right: -463px;
-}
-.case_3 {
-  top: -79px;
-  right: -456px;
-}
-.case_4 {
-  top: -76px;
-  right: -449px;
-}
-.case_5 {
-  top: -73px;
-  right: -442px;
-}
-.case_6 {
-  top: -70px;
-  right: -435px;
-}
-.case_7 {
-  top: -67px;
-  right: -428px;
-}
-.case_8 {
-  top: -63px;
-  right: -421px;
-}
-.case_9 {
-  top: -59px;
-  right: -414px;
-}
-.case_10 {
-  top: -56px;
-  right: -407px;
-}
-.case_11 {
-  top: -53px;
-  right: -400px;
-}
-.case_12 {
-  top: -49px;
-  right: -393px;
-}
-.case_13 {
-  top: -46px;
-  right: -386px;
-}
-.case_14 {
-  top: -43px;
-  right: -379px;
-}
-.case_15 {
-  top: -39px;
-  right: -372px;
-}
-.case_16 {
-  top: -36px;
-  right: -365px;
-}
-.case_17 {
-  top: -33px;
-  right: -358px;
-}
-.case_18 {
-  top: -29px;
-  right: -351px;
-}
-.case_19 {
-  top: -26px;
-  right: -344px;
-}
-.case_20 {
-  top: -23px;
-  right: -337px;
-}
-.case_21 {
-  top: -19px;
-  right: -330px;
-}
-.case_22 {
-  top: -16px;
-  right: -323px;
-}
-.case_23 {
-  top: -13px;
-  right: -316px;
-}
-.case_24 {
-  top: -9px;
-  right: -309px;
-}
-.case_25 {
-  top: -6px;
-  right: -302px;
-}
-.case_26 {
-  top: -3px;
-  right: -295px;
-}
-.case_27 {
-  top: 1px;
-  right: -288px;
-}
-.case_28 {
-  top: 4px;
-  right: -281px;
-}
-.case_29 {
-  top: 7px;
-  right: -274px;
-}
-.case_30 {
-  top: 11px;
-  right: -267px;
-}
-.case_31 {
-  top: 14px;
-  right: -260px;
-}
-.case_32 {
-  top: 17px;
-  right: -253px;
-}
-.case_33 {
-  top: 20px;
-  right: -246px;
-}
-.case_34 {
-  top: 24px;
-  right: -239px;
-}
-.case_35 {
-  top: 27px;
-  right: -232px;
-}
-.case_36 {
-  top: 30px;
-  right: -225px;
-}
-.case_37 {
-  top: 33px;
-  right: -218px;
-}
-.case_38 {
-  top: 37px;
-  right: -211px;
-}
-.case_39 {
-  top: 40px;
-  right: -204px;
-}
-.case_40 {
-  top: 43px;
-  right: -197px;
-}
-.case_41 {
-  top: 46px;
-  right: -190px;
-}
-.case_42 {
-  top: 49px;
-  right: -183px;
-}
-.case_43 {
-  top: 53px;
-  right: -176px;
-}
-.case_44 {
-  top: 56px;
-  right: -169px;
-}
-.case_45 {
-  top: 59px;
-  right: -162px;
-}
-.case_46 {
-  top: 62px;
-  right: -155px;
-}
-.case_47 {
-  top: 65px;
-  right: -148px;
-}
-
-.case__front {
-  position: absolute;
-  top: 3px;
-  left: 0;
-  
-  width: 70px;
-  height: 55px;
-  
-  background-color: #9d7f63;
-  
-  transform: skewY(25deg);
-}
-.case__label {
-  position: absolute;
-  top: -12px;
-  left: 5px;
-  
-  width: 10px;
-  height: 7px;
-  
-  background-color: #9d7f63;
-  
-  transform: skewY(25deg);
-}
-.case__label_left {
-  top: -12px;
-  left: 5px;
-}
-.case__label_right {
-  top: 12px;
-  left: 55px;
-}
-.case__top {
-  position: absolute;
-  top: 0;
-  left: 2px;
-  
-  width: 70px;
-  height: 4px;
-  
-  background-image: linear-gradient(to top, #e9eceb, #a3bab4 50%, #e9eceb);
-  
-  transform: skewY(25deg) skewX(-45deg);
-}
-.case__right {
-  position: absolute;
-  top: 18px;
-  left: 69px;
-  
-  width: 5px;
-  height: 55px;
-  
-  background-image: linear-gradient(to left, #e9eceb, #a3bab4 50%, #e9eceb);
-  
-  transform: skewY(-25deg);
-}
-.case__number {
-  position: absolute;
-  top: 41px;
-  left: 10px;
-  
-  color: #7c664e;
-  font-size: 8px;
-  
-  transform-origin: top left;
-  transform: rotate(-66deg) skewY(-25deg);
-}
-
-.glow {
-  position: absolute;
-}
-.glow__bottom {
-  position: absolute;
-  top: 60px;
-  left: 5px;
-  
-  width: 135px;
-  height: 120px;
-  
-  background-image: linear-gradient(to top, rgba(132, 255, 242, 1), rgba(132, 255, 242, 1) 30%, rgba(132, 255, 242, 0));
-  
-  transform: perspective(120px) rotateX(-20deg);
-}
-.glow__top {
-  position: absolute;
-  top: -25px;
-  left: 7px;
-  
-  width: 130px;
-  height: 180px;
-  
-  background-image: linear-gradient(to top, rgba(132, 255, 242, 1), rgba(132, 255, 242, 1) 20%, rgba(132, 255, 242, 0));
-  
-  transform: perspective(150px) rotateX(-20deg);
-}
-
-.glow__ball {
-  position: absolute;
-  top: 0;
-  left: 0;
-  
-  width: 10px;
-  height: 10px;
-  
-  border-radius: 10px;
-  background-color: #83fff2;
-  
-  transform: translateY(160px);
-}
-.glow__ball_1 {  
-  animation: 5s fadeUp infinite;
-  animation-delay: .5s;
-}
-.glow__ball_2 {
-  left: 10px;
-  
-  width: 5px;
-  height: 5px;
-  
-  animation: 4s fadeUp infinite;
-  animation-delay: .8s;
-}
-.glow__ball_3 {
-  left: 24px;
-  
-  width: 15px;
-  height: 15px;
-  
-  animation: 9s fadeUp infinite;
-  animation-delay: .65s;
-}
-.glow__ball_4 {
-  left: 34px;
-  
-  width: 8px;
-  height: 8px;
-  
-  animation: 7s fadeUp infinite;
-  animation-delay: .5s;
-}
-.glow__ball_5 {
-  left: 57px;
-  
-  width: 14px;
-  height: 14px;
-  
-  animation: 7s fadeUp infinite;
-  animation-delay: .9s;
-}
-.glow__ball_6 {
-  left: 78px;
-  
-  width: 11px;
-  height: 11px;
-  
-  animation: 3s fadeUp infinite;
-  animation-delay: .3s;
-}
-.glow__ball_7 {
-  left: 91px;
-  
-  width: 13px;
-  height: 13px;
-  
-  animation: 8s fadeUp infinite;
-  animation-delay: .77s;
-}
-.glow__ball_8 {
-  left: 105px;
-  
-  width: 7px;
-  height: 7px;
-  
-  animation: 6s fadeUp infinite;
-  animation-delay: .4s;
-}
-.glow__ball_9 {
-  left: 113px;
-  
-  width: 8px;
-  height: 8px;
-  
-  animation: 4s fadeUp infinite;
-  animation-delay: .6s;
-}
-.glow__ball_10 {
-  left: 120px;
-  
-  width: 4px;
-  height: 4px;
-  
-  animation: 9s fadeUp infinite;
-  animation-delay: .92s;
-}
-
-.numbers {
-  position: absolute;
-  top: 0;
-  left: 122px;
-  
-  color: #fff;
-  font-family: 'Roboto', sans-serif;
-  font-size: 200px;
-  
-  display: flex;
-}
-.numbers__item {
-  margin: 0 10px;
-  
-  animation: 5s bounceUpDown infinite;
-}
-.numbers__item_1 {
-  animation-delay: .3s;
-}
-.numbers__item_2 {
-  animation: 5.4s bounceUpDown infinite;
-  animation-delay: .5s;
-}
-.numbers__item_3 {
-  animation-delay: .3s;
-}
-
-@keyframes fadeUp {
-  0% {
-    transform: translateY(160px);
-    opacity: 1;
+{% block add_head %}
+<style>
+  :root {
+    color-scheme: light dark;
   }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-10px);
-    opacity: 0;
-  }
-}
-@keyframes bounceUpDown {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(50px);
-  }
-}
 
-
-@media screen and (max-width: 800px) {
-  .composition {
-    transform: scale(0.8);
+  @media (prefers-color-scheme: dark) {
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1f0f47 100%);
+    }
   }
-}
 
-@media screen and (max-width: 700px) {
-  .composition {
-    transform: scale(0.7);
+  @media (prefers-color-scheme: light) {
+    body {
+      background: linear-gradient(135deg, #f3f4f6 0%, #ede9fe 50%, #fdf2f8 100%);
+    }
   }
-}
 
-@media screen and (max-width: 600px) {
-  .composition {
-    transform: scale(0.6);
-  }
-}
+  @keyframes blob {
 
-@media screen and (max-width: 500px) {
-  .composition {
-    transform: scale(0.5);
-  }
-}
+    0%,
+    100% {
+      transform: translate(0, 0) scale(1);
+    }
 
-@media screen and (max-width: 400px) {
-  .composition {
-    transform: scale(0.4);
-  }
-}
+    33% {
+      transform: translate(30px, -50px) scale(1.1);
+    }
 
-@media screen and (max-width: 300px) {
-  .composition {
-    transform: scale(0.3);
+    66% {
+      transform: translate(-20px, 20px) scale(0.9);
+    }
   }
-}
-    </style>
-</head>
-<body>
-    <div class="wrapper">
-  <div class="composition">
-    <div class="layer-0 shelf">
-      <div class="shelf__side_left"></div>
-      <div class="shelf__side_bottom"></div>
-      
-      <div class="case case_1">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_2">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_3">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_4">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_5">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_6">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_7">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_8">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_9">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_10">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_11">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_12">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_13">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_14">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_15">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_16">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_17">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_18">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_19">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_20">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_21">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_22">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_23">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_24">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_25">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_26">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_27">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_28">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_29">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_30">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_31">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_32">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_33">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_34">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_35">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_36">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_37">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_38">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_39">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_40">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_41">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_42">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_43">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_44">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_45">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_46">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_right"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      <div class="case case_47">
-        <div class="case__front"></div>
-        <div class="case__top"></div>
-        <div class="case__label case__label_left"></div>
-        <div class="case__right"></div>
-        <div class="case__number">
-          №2428506
-        </div>
-      </div>
-      
-      <div class="glow">
-        <div class="glow__bottom"></div>
-        <div class="glow__top"></div>
-        <div class="glow__ball glow__ball_1"></div>
-        <div class="glow__ball glow__ball_2"></div>
-        <div class="glow__ball glow__ball_3"></div>
-        <div class="glow__ball glow__ball_4"></div>
-        <div class="glow__ball glow__ball_5"></div>
-        <div class="glow__ball glow__ball_6"></div>
-        <div class="glow__ball glow__ball_7"></div>
-        <div class="glow__ball glow__ball_8"></div>
-        <div class="glow__ball glow__ball_9"></div>
-        <div class="glow__ball glow__ball_10"></div>
-        
-      </div>
-      
-      <div class="shelf__side_front"></div>
-      <div class="shelf__side_right"></div>
-      
-      <div class="shelf__handle_top"></div>
-      <div class="shelf__handle_front"></div>
-      <div class="shelf__handle_right"></div>
+
+  .animate-blob {
+    animation: blob 7s infinite;
+  }
+
+  .animation-delay-2000 {
+    animation-delay: 2s;
+  }
+
+  .animation-delay-4000 {
+    animation-delay: 4s;
+  }
+
+  @keyframes float {
+
+    0%,
+    100% {
+      transform: translateY(0px) rotate(0deg);
+    }
+
+    50% {
+      transform: translateY(-20px) rotate(5deg);
+    }
+  }
+
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+
+    0%,
+    100% {
+      text-shadow: 0 0 20px rgba(168, 85, 247, 0.5);
+      filter: drop-shadow(0 0 20px rgba(168, 85, 247, 0.3));
+    }
+
+    50% {
+      text-shadow: 0 0 40px rgba(168, 85, 247, 0.8);
+      filter: drop-shadow(0 0 40px rgba(168, 85, 247, 0.5));
+    }
+  }
+
+  .animate-pulse-glow {
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  @keyframes slide-down {
+    from {
+      opacity: 0;
+      transform: translateY(-30px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-slide-down {
+    animation: slide-down 0.8s ease-out forwards;
+  }
+
+  .delay-1 {
+    animation-delay: 0.2s;
+  }
+
+  .delay-2 {
+    animation-delay: 0.4s;
+  }
+
+  .delay-3 {
+    animation-delay: 0.6s;
+  }
+
+  .delay-4 {
+    animation-delay: 0.8s;
+  }
+
+  @keyframes rotate-spin {
+    from {
+      transform: rotate(0deg);
+    }
+
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .animate-rotate-slow {
+    animation: rotate-spin 20s linear infinite;
+  }
+
+  /* Light mode styles */
+  @media (prefers-color-scheme: light) {
+    .glass-bg {
+      background: rgba(255, 255, 255, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 8px 32px 0 rgba(168, 85, 247, 0.1);
+    }
+
+    .text-primary {
+      color: #111827;
+    }
+
+    .text-secondary {
+      color: #6b7280;
+    }
+
+    .text-accent {
+      color: #9333ea;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #9333ea 0%, #db2777 100%);
+      box-shadow: 0 20px 40px rgba(168, 85, 247, 0.3);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: #111827;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    .badge-bg {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(236, 72, 153, 0.1));
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      color: #7c3aed;
+    }
+
+    .orb-1 {
+      background: rgba(168, 85, 247, 0.4);
+    }
+
+    .orb-2 {
+      background: rgba(59, 130, 246, 0.4);
+    }
+
+    .orb-3 {
+      background: rgba(236, 72, 153, 0.4);
+    }
+  }
+
+  /* Dark mode styles */
+  @media (prefers-color-scheme: dark) {
+    .glass-bg {
+      background: rgba(15, 23, 42, 0.4);
+      border: 1px solid rgba(148, 113, 209, 0.3);
+      box-shadow: 0 8px 32px 0 rgba(168, 85, 247, 0.15);
+    }
+
+    .text-primary {
+      color: #f3f4f6;
+    }
+
+    .text-secondary {
+      color: #d1d5db;
+    }
+
+    .text-accent {
+      color: #c084fc;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #c084fc 0%, #f472b6 100%);
+      box-shadow: 0 20px 40px rgba(168, 85, 247, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(31, 41, 55, 0.5);
+      border: 1px solid rgba(148, 113, 209, 0.3);
+      color: #f3f4f6;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(31, 41, 55, 0.7);
+      border: 1px solid rgba(168, 85, 247, 0.5);
+    }
+
+    .badge-bg {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(236, 72, 153, 0.2));
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      color: #c084fc;
+    }
+
+    .orb-1 {
+      background: rgba(168, 85, 247, 0.25);
+    }
+
+    .orb-2 {
+      background: rgba(59, 130, 246, 0.25);
+    }
+
+    .orb-3 {
+      background: rgba(236, 72, 153, 0.25);
+    }
+  }
+</style>
+{% endblock %}
+
+{% block main_container %}
+
+<div class="min-h-screen overflow-hidden transition-colors duration-500">
+
+  <!-- Animated background orbs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none">
+    <div
+      class="absolute top-20 left-20 w-80 h-80 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob orb-1">
     </div>
-    <div class="layer-1 shadow"></div>
-    <div class="layer-2 numbers">
-      <div class="numbers__item numbers__item_1">4</div>
-      <div class="numbers__item numbers__item_2">0</div>
-      <div class="numbers__item numbers__item_3">4</div>
+    <div
+      class="absolute top-40 right-20 w-80 h-80 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob animation-delay-2000 orb-2">
+    </div>
+    <div
+      class="absolute bottom-20 left-1/2 w-80 h-80 rounded-full mix-blend-multiply filter blur-3xl opacity-40 animate-blob animation-delay-4000 orb-3">
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="relative z-10 min-h-screen flex items-center justify-center px-4 py-8">
+    <div class="w-full max-w-2xl">
+
+      <!-- Decorative elements -->
+      <div class="absolute -top-40 right-0 w-96 h-96 opacity-20 animate-rotate-slow pointer-events-none">
+        <svg viewBox="0 0 400 400" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="200" cy="200" r="150" stroke="currentColor" stroke-width="2" />
+          <circle cx="200" cy="200" r="100" stroke="currentColor" stroke-width="2" />
+          <circle cx="200" cy="200" r="50" stroke="currentColor" stroke-width="2" />
+        </svg>
+      </div>
+
+      <!-- Main Card -->
+      <div class="glass-bg backdrop-blur-xl rounded-3xl border p-8 md:p-12 max-w-2xl mx-auto">
+
+        <!-- 404 Number -->
+        <div class="text-center mb-8 animate-slide-down delay-1">
+          <div class="relative inline-block">
+            <div class="text-8xl md:text-9xl font-black text-accent animate-pulse-glow" style="line-height: 1;">
+              404
+            </div>
+            <div class="absolute inset-0 blur-lg opacity-50 text-accent" style="font-size: 8rem;">
+              404
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Icon -->
+        <div class="flex justify-center mb-8 animate-slide-down delay-2">
+          <div class="relative w-24 h-24 animate-float">
+            <div class="absolute inset-0 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full blur-lg opacity-50">
+            </div>
+            <div
+              class="relative w-full h-full bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+              <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Heading -->
+        <h1 class="text-3xl md:text-4xl font-bold text-center text-primary mb-4 animate-slide-down delay-2">
+          Oops! Page Not Found
+        </h1>
+
+        <!-- Description -->
+        <p class="text-center text-secondary text-lg md:text-xl mb-4 animate-slide-down delay-3 max-w-xl mx-auto">
+          The page you're looking for has wandered off into the digital void. Don't worry, we'll help you find your way
+          back.
+        </p>
+
+        <!-- Status Badge -->
+        <div class="flex justify-center mb-8 animate-slide-down delay-3">
+          <div class="badge-bg px-4 py-2 rounded-full text-sm font-semibold backdrop-blur">
+            🔍 Error: Resource Not Found
+          </div>
+        </div>
+
+        <!-- Content Info -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10 animate-slide-down delay-3">
+          <div class="glass-bg backdrop-blur rounded-2xl p-6 text-center border">
+            <div class="text-3xl mb-2">🗺️</div>
+            <p class="text-sm text-secondary">Lost Route</p>
+            <p class="text-accent font-semibold text-lg">/unknown</p>
+          </div>
+          <div class="glass-bg backdrop-blur rounded-2xl p-6 text-center border">
+            <div class="text-3xl mb-2">⏱️</div>
+            <p class="text-sm text-secondary">Time Wasted</p>
+            <p class="text-accent font-semibold text-lg">0.2s</p>
+          </div>
+          <div class="glass-bg backdrop-blur rounded-2xl p-6 text-center border">
+            <div class="text-3xl mb-2">🚨</div>
+            <p class="text-sm text-secondary">Error Code</p>
+            <p class="text-accent font-semibold text-lg">404</p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col md:flex-row gap-4 justify-center mb-8 animate-slide-down delay-4">
+          <a href="/"
+            class="btn-primary px-8 py-4 rounded-xl font-semibold text-center transition-all duration-300 transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 flex-1 md:flex-none">
+            <span>🏠</span>
+            Go Home
+          </a>
+          <a href="/contact"
+            class="btn-secondary px-8 py-4 rounded-xl font-semibold text-center transition-all duration-300 transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2 flex-1 md:flex-none">
+            <span>📧</span>
+            Report Issue
+          </a>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="mt-10 pt-8 border-t border-gray-300 dark:border-gray-600 animate-slide-down delay-4">
+          <p class="text-center text-secondary text-sm font-semibold mb-4">
+            ✨ Try These Instead:
+          </p>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <a href="/"
+              class="glass-bg border rounded-lg p-3 text-center text-sm text-secondary hover:text-accent transition-colors duration-200 hover:border-purple-500/50">
+              Homepage
+            </a>
+            <a href="/about"
+              class="glass-bg border rounded-lg p-3 text-center text-sm text-secondary hover:text-accent transition-colors duration-200 hover:border-purple-500/50">
+              About Us
+            </a>
+            <a href="/services"
+              class="glass-bg border rounded-lg p-3 text-center text-sm text-secondary hover:text-accent transition-colors duration-200 hover:border-purple-500/50">
+              Services
+            </a>
+            <a href="/contact"
+              class="glass-bg border rounded-lg p-3 text-center text-sm text-secondary hover:text-accent transition-colors duration-200 hover:border-purple-500/50">
+              Contact
+            </a>
+          </div>
+        </div>
+
+        <!-- Footer Message -->
+        <div class="text-center mt-10 pt-8 border-t border-gray-300 dark:border-gray-600 animate-slide-down delay-4">
+          <p class="text-sm text-secondary">
+            🤖 If you think this is a mistake,
+            <a href="/support" class="text-accent font-semibold hover:underline transition-colors">
+              contact our support team
+            </a>
+          </p>
+        </div>
+      </div>
+
+      <!-- Bottom Decoration -->
+      <div class="text-center mt-8 text-secondary text-sm opacity-70 animate-slide-down delay-4">
+        <p>Lost in the digital wilderness? We're here to help.</p>
+      </div>
     </div>
   </div>
 </div>
-</body>
-</html>
+
+{% endblock %}
 """)
 
 # ==========================================
@@ -1511,7 +902,7 @@ def main_layout(file_nm: str):
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shafikul FastAPI App v{% block title %}1.0.0{% endblock %}</title>
+    <title>Shafikul FastAPI App {% block title %}v1.0.0{% endblock %}</title>
     <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
 
     {% block add_head %}{% endblock %}
@@ -1576,16 +967,596 @@ def auth_layout(file_nm: str):
 </html>
 """)
             
-
 # ==========================================
-# utility/helper_function.py file create
+# templates/pages/authenticated/dashboard.html file create
 # ==========================================
-def helper_function(file_nm: str):
+def dashboard(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-import os
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Glassy Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            min-height: 100vh;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="text-gray-100 p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row gap-6">
+        
+        <!-- Sidebar -->
+        <aside class="glass w-full md:w-64 rounded-3xl p-6 flex flex-col gap-8">
+            <div class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
+                Nexus UI
+            </div>
+            <nav class="flex flex-col gap-4">
+                <a href="#" class="flex items-center gap-3 p-3 bg-white/10 rounded-xl border border-white/10">
+                    <span>📊</span> Dashboard
+                </a>
+                <a href="#" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
+                    <span>💰</span> Analytics
+                </a>
+                <a href="#" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
+                    <span>⚙️</span> Settings
+                </a>
+                <a href="/logout" class="flex items-center gap-3 p-3 hover:bg-white/5 rounded-xl transition">
+                    <span>🔓</span> Logout
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex flex-col gap-6">
+            
+            <!-- Header -->
+            <header class="glass rounded-3xl p-6 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-semibold">Welcome back, Safwan!</h1>
+                    <p class="text-gray-400 text-sm">Here's what's happening today.</p>
+                </div>
+                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-pink-500 to-yellow-500 border-2 border-white/20"></div>
+            </header>
+
+            <!-- Stats Grid -->
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass p-6 rounded-3xl relative overflow-hidden">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-blue-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400">Total Revenue</p>
+                    <h2 class="text-3xl font-bold mt-2">$24,500</h2>
+                    <span class="text-green-400 text-sm">↑ 12% vs last month</span>
+                </div>
+                <div class="glass p-6 rounded-3xl relative overflow-hidden">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-purple-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400">Active Users</p>
+                    <h2 class="text-3xl font-bold mt-2">1,240</h2>
+                    <span class="text-blue-400 text-sm">Active now</span>
+                </div>
+                <div class="glass p-6 rounded-3xl relative overflow-hidden">
+                    <div class="absolute -top-4 -right-4 h-24 w-24 bg-pink-500/20 rounded-full blur-2xl"></div>
+                    <p class="text-gray-400">Conversion Rate</p>
+                    <h2 class="text-3xl font-bold mt-2">3.42%</h2>
+                    <span class="text-gray-400 text-sm">Stable</span>
+                </div>
+            </section>
+
+            <!-- Chart/Table Area -->
+            <section class="glass rounded-3xl p-8 h-80 flex flex-col justify-center items-center border border-white/5">
+                <div class="text-center">
+                    <p class="text-gray-500 italic">Visual Chart Placeholder</p>
+                    <div class="mt-4 flex gap-2 items-end">
+                        <div class="w-8 h-32 bg-blue-500/40 rounded-t-lg"></div>
+                        <div class="w-8 h-48 bg-purple-500/60 rounded-t-lg"></div>
+                        <div class="w-8 h-24 bg-pink-500/40 rounded-t-lg"></div>
+                        <div class="w-8 h-56 bg-indigo-500/80 rounded-t-lg"></div>
+                        <div class="w-8 h-40 bg-blue-400/50 rounded-t-lg"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+</body>
+</html>
+""")
+            
+# ==========================================
+# templates/pages/auth/login.html file create
+# ==========================================
+def login(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+{% extends 'layouts/main.html' %}
+
+{% block title %}
+Login
+{% endblock %}
+
+{% block add_head %}
+<style>
+    @keyframes blob {
+
+        0%,
+        100% {
+            transform: translate(0, 0) scale(1);
+        }
+
+        33% {
+            transform: translate(30px, -50px) scale(1.1);
+        }
+
+        66% {
+            transform: translate(-20px, 20px) scale(0.9);
+        }
+    }
+
+    .animate-blob {
+        animation: blob 7s infinite;
+    }
+
+    .animation-delay-2000 {
+        animation-delay: 2s;
+    }
+
+    .animation-delay-4000 {
+        animation-delay: 4s;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .animate-spin {
+        animation: spin 1s linear infinite;
+    }
+
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-slide-in {
+        animation: slideIn 0.6s ease-out forwards;
+    }
+
+    .delay-1 {
+        animation-delay: 0.1s;
+    }
+
+    .delay-2 {
+        animation-delay: 0.2s;
+    }
+
+    .delay-3 {
+        animation-delay: 0.3s;
+    }
+</style>
+{% endblock %}
+
+{% block main_container %}
+<div class="light-mode">
+    <div id="app"
+        class="min-h-screen flex items-center justify-center px-4 py-8 transition-colors duration-500 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
+
+        <!-- Animated background orbs -->
+        <div class="fixed inset-0 overflow-hidden pointer-events-none">
+            <div
+                class="absolute top-20 left-20 w-72 h-72 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob bg-purple-400">
+            </div>
+            <div
+                class="absolute top-40 right-20 w-72 h-72 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000 bg-blue-400">
+            </div>
+            <div
+                class="absolute bottom-20 left-1/2 w-72 h-72 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000 bg-pink-400">
+            </div>
+        </div>
+
+        <!-- Main container -->
+        <div class="relative w-full max-w-md z-10">
+
+            <!-- Dark mode toggle -->
+            <div class="absolute top-0 right-0 -mt-16 flex items-center gap-2">
+                <button onclick="toggleDarkMode()"
+                    class="relative inline-flex h-8 w-14 items-center rounded-full transition-colors bg-gray-300"
+                    title="Toggle dark mode">
+                    <span
+                        class="toggle-circle inline-block h-6 w-6 transform rounded-full bg-white transition-transform translate-x-1"></span>
+                </button>
+                <span class="toggle-emoji text-sm font-medium text-gray-600">☀️</span>
+            </div>
+
+            <!-- Glassmorphism Card -->
+            <div
+                class="glass-card backdrop-blur-xl rounded-3xl border transition-all duration-500 shadow-2xl bg-white/40 border-white/60 shadow-purple-200/30 p-8 md:p-10">
+
+                <!-- Header -->
+                <div class="mb-8 text-center animate-slide-in delay-1">
+                    <div
+                        class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 bg-gradient-to-br from-purple-400 to-pink-400">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                    </div>
+
+                    <h1 class="text-3xl md:text-4xl font-bold mb-2 text-gray-900">
+                        Welcome Back
+                    </h1>
+                    <p class="text-gray-600">
+                        Sign in to your account to continue
+                    </p>
+                </div>
+
+                <!-- Form -->
+                 <!-- onsubmit="handleSubmit(event)" -->
+                <form action="/login" method="post" id="loginForm" class="space-y-5">
+
+                    <!-- username -->
+                    <div class="animate-slide-in delay-1">
+                        <label class="block text-sm font-semibold mb-2 text-gray-700">
+                            Email Address
+                        </label>
+                        <div class="relative">
+                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <input type="text" name="username" placeholder="admin"
+                                class="w-full pl-12 pr-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="admin"
+                                required />
+                        </div>
+                        <span class="error-text text-red-500 text-sm mt-1 hidden"></span>
+                    </div>
+
+                    <!-- Email -->
+                    <div class="animate-slide-in delay-1">
+                        <label class="block text-sm font-semibold mb-2 text-gray-700">
+                            Email Address
+                        </label>
+                        <div class="relative">
+                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <input type="email" name="email" placeholder="you@example.com"
+                                class="w-full pl-12 pr-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
+                                 />
+                        </div>
+                        <span class="error-text text-red-500 text-sm mt-1 hidden"></span>
+                    </div>
+
+                    <!-- Password -->
+                    <div class="animate-slide-in delay-2">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-sm font-semibold text-gray-700">
+                                Password
+                            </label>
+                            <a href="/forgot-password"
+                                class="text-xs font-medium text-purple-600 hover:text-purple-700 transition-colors">
+                                Forgot?
+                            </a>
+                        </div>
+                        <div class="relative">
+                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                            </svg>
+                            <input type="password" name="password" placeholder="••••••••"
+                                class="w-full pl-12 pr-12 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none" value="admin"
+                                required />
+                            <button type="button" onclick="togglePasswordVisibility(this)"
+                                class="absolute right-4 top-1/2 -translate-y-1/2 transition-colors text-gray-500 hover:text-gray-700 cursor-pointer"
+                                title="Toggle password visibility">
+                                👁️‍🗨️
+                            </button>
+                        </div>
+                        <span class="error-text text-red-500 text-sm mt-1 hidden"></span>
+                    </div>
+
+                    <!-- Remember Me Checkbox -->
+                    <div class="flex items-center animate-slide-in delay-2">
+                        <input type="checkbox" id="rememberMe" name="rememberMe"
+                            class="w-4 h-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500 focus:ring-2 cursor-pointer" />
+                        <label for="rememberMe" class="ml-2 text-sm text-gray-700 cursor-pointer">
+                            Remember me for 30 days
+                        </label>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submitBtn"
+                        class="w-full py-3 px-6 rounded-xl font-semibold text-white transition-all duration-300 transform hover:scale-105 active:scale-95 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 shadow-lg shadow-purple-300/50 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2 animate-slide-in delay-3">
+                        Sign In
+                        <span>→</span>
+                    </button>
+
+                    <!-- Divider -->
+                    <div class="flex items-center gap-3 animate-slide-in delay-3">
+                        <div class="flex-1 h-px bg-white/30"></div>
+                        <span class="text-sm text-gray-600">or continue with</span>
+                        <div class="flex-1 h-px bg-white/30"></div>
+                    </div>
+
+                    <!-- Social Buttons -->
+                    <div class="grid grid-cols-3 gap-3 animate-slide-in delay-3">
+                        <button type="button"
+                            class="py-3 px-4 rounded-xl font-medium transition-all border bg-white/30 border-white/40 text-gray-900 hover:bg-white/50 flex items-center justify-center"
+                            title="Sign in with Google">
+                            <span class="text-xl">🔍</span>
+                        </button>
+                        <button type="button"
+                            class="py-3 px-4 rounded-xl font-medium transition-all border bg-white/30 border-white/40 text-gray-900 hover:bg-white/50 flex items-center justify-center"
+                            title="Sign in with GitHub">
+                            <span class="text-xl">⚙️</span>
+                        </button>
+                        <button type="button"
+                            class="py-3 px-4 rounded-xl font-medium transition-all border bg-white/30 border-white/40 text-gray-900 hover:bg-white/50 flex items-center justify-center"
+                            title="Sign in with Microsoft">
+                            <span class="text-xl">🪟</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Footer -->
+                <p class="text-center text-sm mt-8 text-gray-600 animate-slide-in delay-3">
+                    Don't have an account?
+                    <a href="/signup" class="font-semibold text-purple-600 hover:text-purple-700 transition-colors">
+                        Sign up here
+                    </a>
+                </p>
+
+                <!-- Additional Info -->
+                <div class="mt-8 pt-6 border-t border-white/20 animate-slide-in delay-3">
+                    <p class="text-xs text-gray-500 text-center">
+                        🔒 Your login is secure and encrypted
+                    </p>
+                </div>
+            </div>
+
+            <!-- Support Link -->
+            <div class="text-center mt-6 animate-slide-in delay-3">
+                <a href="/support" class="text-sm text-gray-600 hover:text-gray-900 transition-colors">
+                    Need help? Contact support →
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
 """)
 
+# ==========================================
+# templates/pages/auth/registater.html file create
+# ==========================================
+def registater(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+{% extends 'layouts/main.html' %}
+
+{% block title %}
+signup
+{% endblock %}
+
+{% block add_head %}
+<style>
+    @keyframes blob {
+
+        0%,
+        100% {
+            transform: translate(0, 0) scale(1);
+        }
+
+        33% {
+            transform: translate(30px, -50px) scale(1.1);
+        }
+
+        66% {
+            transform: translate(-20px, 20px) scale(0.9);
+        }
+    }
+
+    .animate-blob {
+        animation: blob 7s infinite;
+    }
+
+    .animation-delay-2000 {
+        animation-delay: 2s;
+    }
+
+    .animation-delay-4000 {
+        animation-delay: 4s;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .animate-spin {
+        animation: spin 1s linear infinite;
+    }
+</style>
+{% endblock %}
+
+{% block main_container %}
+<div class="light-mode">
+    <div
+        class="min-h-screen flex items-center justify-center px-4 py-8 transition-colors duration-500 bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50">
+
+        <!-- Animated background orbs -->
+        <div class="fixed inset-0 overflow-hidden pointer-events-none">
+            <div
+                class="absolute top-20 left-20 w-72 h-72 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob bg-purple-400">
+            </div>
+            <div
+                class="absolute top-40 right-20 w-72 h-72 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000 bg-blue-400">
+            </div>
+            <div
+                class="absolute bottom-20 left-1/2 w-72 h-72 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-4000 bg-pink-400">
+            </div>
+        </div>
+
+        <!-- Main container -->
+        <div class="relative w-full max-w-md z-10">
+
+            <!-- Dark mode toggle -->
+            <div class="absolute top-0 right-0 -mt-16 flex items-center gap-2">
+                <button onclick="toggleDarkMode()"
+                    class="relative inline-flex h-8 w-14 items-center rounded-full transition-colors bg-gray-300">
+                    <span
+                        class="toggle-circle inline-block h-6 w-6 transform rounded-full bg-white transition-transform translate-x-1"></span>
+                </button>
+                <span class="toggle-emoji text-sm font-medium text-gray-600">☀️</span>
+            </div>
+
+            <!-- Glassmorphism Card -->
+            <div
+                class="glass-card backdrop-blur-xl rounded-3xl border transition-all duration-500 shadow-2xl bg-white/40 border-white/60 shadow-purple-200/30 p-8 md:p-10">
+
+                <!-- Header -->
+                <div class="mb-8 text-center">
+                    <div
+                        class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 bg-gradient-to-br from-purple-400 to-pink-400">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        </svg>
+                    </div>
+
+                    <h1 class="text-3xl md:text-4xl font-bold mb-2 text-gray-900">
+                        Create Account
+                    </h1>
+                    <p class="text-gray-600">
+                        Join us today and unlock amazing features
+                    </p>
+                </div>
+
+                <!-- Form -->
+                <form onsubmit="handleSubmit(event)" id="signupForm" class="space-y-5">
+
+                    <!-- Full Name -->
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-gray-700">
+                            Full Name
+                        </label>
+                        <input type="text" name="fullName" placeholder="John Doe"
+                            class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
+                            required />
+                        <span class="error-text text-red-500 text-sm mt-1 hidden flex items-center gap-1"></span>
+                    </div>
+
+                    <!-- Email -->
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-gray-700">
+                            Email Address
+                        </label>
+                        <input type="email" name="email" placeholder="you@example.com"
+                            class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none"
+                            required />
+                        <span class="error-text text-red-500 text-sm mt-1 hidden flex items-center gap-1"></span>
+                    </div>
+
+                    <!-- Password -->
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-gray-700">
+                            Password
+                        </label>
+                        <div class="relative">
+                            <input type="password" name="password" placeholder="••••••••"
+                                class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none pr-10"
+                                required />
+                            <button type="button" onclick="togglePasswordVisibility(this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 transition-colors text-gray-500 hover:text-gray-700 cursor-pointer">
+                                👁️‍🗨️
+                            </button>
+                        </div>
+                        <span class="error-text text-red-500 text-sm mt-1 hidden flex items-center gap-1"></span>
+                    </div>
+
+                    <!-- Confirm Password -->
+                    <div>
+                        <label class="block text-sm font-semibold mb-2 text-gray-700">
+                            Confirm Password
+                        </label>
+                        <div class="relative">
+                            <input type="password" name="confirmPassword" placeholder="••••••••"
+                                class="w-full px-4 py-3 rounded-xl backdrop-blur-sm transition-all border bg-white/50 border-white/60 text-gray-900 placeholder-gray-500 focus:bg-white/70 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20 outline-none pr-10"
+                                required />
+                            <button type="button" onclick="togglePasswordVisibility(this)"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 transition-colors text-gray-500 hover:text-gray-700 cursor-pointer">
+                                👁️‍🗨️
+                            </button>
+                        </div>
+                        <span class="error-text text-red-500 text-sm mt-1 hidden flex items-center gap-1"></span>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submitBtn"
+                        class="w-full py-3 px-6 rounded-xl font-semibold text-white transition-all duration-300 transform hover:scale-105 active:scale-95 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 shadow-lg shadow-purple-300/50 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2">
+                        Sign Up
+                        <span>→</span>
+                    </button>
+
+                    <!-- Divider -->
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 h-px bg-white/30"></div>
+                        <span class="text-sm text-gray-600">or</span>
+                        <div class="flex-1 h-px bg-white/30"></div>
+                    </div>
+
+                    <!-- Social Buttons -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button"
+                            class="py-3 px-4 rounded-xl font-medium transition-all border bg-white/30 border-white/40 text-gray-900 hover:bg-white/50">
+                            <span class="text-lg">Google</span>
+                        </button>
+                        <button type="button"
+                            class="py-3 px-4 rounded-xl font-medium transition-all border bg-white/30 border-white/40 text-gray-900 hover:bg-white/50">
+                            <span class="text-lg">GitHub</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Footer -->
+                <p class="text-center text-sm mt-8 text-gray-600">
+                    Already have an account?
+                    <a href="/login" class="font-semibold text-purple-600 hover:text-purple-700 transition-colors">
+                        Sign In
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+""")
 
 # # ==========================================
 # # ___ file create
@@ -1595,7 +1566,6 @@ import os
 #             f.write("""
 
 # """)
-
 
 
 
