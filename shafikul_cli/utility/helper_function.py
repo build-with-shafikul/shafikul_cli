@@ -92,7 +92,9 @@ def readme(file_nm: str):
 # ==========================================
 def mainfile(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
-            f.write("""from config.app import app, RedirectResponse, Request
+            f.write("""
+import uvicorn
+from config.app import app, RedirectResponse, Request
 
 # =================================
 # ADD API route 
@@ -118,6 +120,8 @@ async def debug(request: Request):
         "session": getattr(request, "session", None)
     }
 
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8000, reload=True)
 """)
 
 # ==========================================
