@@ -138,15 +138,15 @@ def create_app():
     # Install Dependices
     # ==========================================
     install_dependencies([
-        # "python-dotenv",
-        # "fastapi",
-        # "uvicorn[standard]",
-        # "jinja2",
-        # "sqlalchemy",
-        # "itsdangerous",
-        # "passlib[bcrypt]",
-        # "argon2-cffi",
-        # "python-multipart",
+        "python-dotenv",
+        "fastapi",
+        "uvicorn[standard]",
+        "jinja2",
+        "sqlalchemy",
+        "itsdangerous",
+        "passlib[bcrypt]",
+        "argon2-cffi",
+        "python-multipart",
     ])
 
     # ==========================================
