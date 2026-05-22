@@ -100,6 +100,7 @@ python-multipart
 argon2-cffi
 passlib[bcrypt]
 alembic
+pymysql
 """)
 
 # ==========================================

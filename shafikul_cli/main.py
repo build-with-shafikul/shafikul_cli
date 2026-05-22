@@ -147,6 +147,7 @@ def create_app():
         "argon2-cffi",
         "python-multipart",
         "alembic",
+        "pymysql"
     ])
 
     # ==========================================
