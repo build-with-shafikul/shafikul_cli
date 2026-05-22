@@ -69,12 +69,13 @@ def requirements(file_nm: str):
 sqlalchemy
 fastapi
 jinja2
-uvicorn[standerd]
+uvicorn[standard]
 python-dotenv
 itsdangerous
 python-multipart
 argon2-cffi
 passlib[bcrypt]
+alembic
 """)
 
 # ==========================================

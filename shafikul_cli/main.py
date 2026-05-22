@@ -146,6 +146,7 @@ def create_app():
         "passlib[bcrypt]",
         "argon2-cffi",
         "python-multipart",
+        "alembic",
     ])
 
     # ==========================================

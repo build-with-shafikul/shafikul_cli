@@ -36,6 +36,12 @@ def alembic_init():
             ["alembic", "init", "migrations"],
             check=True
         )
+        subprocess.run([
+            sys.executable,
+            "alembic",
+            "init",
+            "migrations"
+        ])
         console.print("[green]Alembic initialized successfully[/]")
     except subprocess.CalledProcessError as e:
         console.print(f"[red]Failed to initialize Alembic: {e}[/]")
