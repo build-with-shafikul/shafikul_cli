@@ -27,6 +27,18 @@ ALLOW_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
 ALLOW_HEADERS=*
 SESSION_SECRET="my-custom_text"
 
+# Database Selector ('mysql' OR 'sqlite')
+CONNECTOR_TYPE="mysql"
+
+# SQLite Configuration (if CONNECTOR_TYPE='sqlite')
+SQLITE_DB_PATH="./test.db"
+
+# MySQL Configuration (if CONNECTOR_TYPE='mysql')
+DB_HOST="localhost"
+DB_PORT=4000
+DB_USERNAME=""
+DB_PASSWORD=""
+DB_DATABASE="test"
 """)
 
 # ==========================================
@@ -43,6 +55,18 @@ ALLOW_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
 ALLOW_HEADERS=*
 SESSION_SECRET=""
 
+# Database Selector ('mysql' OR 'sqlite')
+CONNECTOR_TYPE="mysql"
+
+# SQLite Configuration (if CONNECTOR_TYPE='sqlite')
+SQLITE_DB_PATH="./test.db"
+
+# MySQL Configuration (if CONNECTOR_TYPE='mysql')
+DB_HOST="localhost"
+DB_PORT=4000
+DB_USERNAME=""
+DB_PASSWORD=""
+DB_DATABASE="test"
 """)
 
 
@@ -214,14 +238,30 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+CONNECTOR_TYPE = os.getenv("CONNECTOR_TYPE", "sqlite").lower()
 
+if CONNECTOR_TYPE == "mysql":
+    db_user = os.getenv("DB_USERNAME")
+    db_pass = os.getenv("DB_PASSWORD")
+    db_host = os.getenv("DB_HOST")
+    db_port = os.getenv("DB_PORT", "4000")
+    db_name = os.getenv("DB_DATABASE")
+    
+    DATABASE_URL = f"mysql+pymysql://{db_user}:{db_pass}@{db_host}:{db_port}/{db_name}?ssl_verify_cert=true&ssl_verify_identity=true"
+    connect_args = {} # MySQL extra parameters & args, like SSL
+
+else:
+    sqlite_path = os.getenv("SQLITE_DB_PATH", "./test.db")
+    DATABASE_URL = f"sqlite:///{sqlite_path}"
+    connect_args = {"check_same_thread": False} # only SQLite 
+
+# SQLAlchemy Engine 
 engine = create_engine(
     DATABASE_URL, 
     pool_size=10,
     max_overflow=20,
     pool_pre_ping=True,
-    connect_args={"check_same_thread": False} # sqlite connect er jonno eita lagbe
+    connect_args=connect_args
 )
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
@@ -252,9 +292,10 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String(50), unique=True, nullable=False)
-    name = Column(String, index=True)
-    email = Column(String, unique=True, index=True)
-    password = Column(String)
+    name = Column(String(200), index=True)
+    email = Column(String(255), unique=True, index=True)
+    role = Column(Enum('users', 'admin', 'moderator', name='user_role'),nullable=False,server_default='users')
+    password = Column(String(255), nullable=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -1834,7 +1875,7 @@ def edit_migration_env():
         # ১. ইম্পোর্ট অ্যাড করা (একবারই হবে)
         if not import_added and ("from alembic import context" in stripped or stripped.startswith("import")):
             new_lines.append("import os\n")
-            new_lines.append("from app.database import Base\n")
+            new_lines.append("from app.database import Base,DATABASE_URL\n")
             new_lines.append("from app import models\n")
             new_lines.append("from dotenv import load_dotenv\n\n")
             import_added = True
@@ -1854,7 +1895,7 @@ def edit_migration_env():
 
         # ৪. config = context.config লাইনের পরে DATABASE_URL সেট করা
         if "config = context.config" in stripped and not db_url_added:
-            new_lines.append('config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL"))\n\n')
+            new_lines.append('config.set_main_option("sqlalchemy.url", DATABASE_URL)\n\n')
             db_url_added = True
 
     with open(file_path, "w", encoding="utf-8") as f:

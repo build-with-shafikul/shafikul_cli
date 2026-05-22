@@ -1,3 +1,10 @@
+    <!-- # connectable = engine_from_config(
+    #     config.get_section(config.config_ini_section, {}),
+    #     prefix="sqlalchemy.url",
+    #     poolclass=pool.NullPool,
+    # )
+    connectable = engine -->
+    
 # 🚀 Shafikul CLI
 
 > **Lightning-fast FastAPI Project Scaffolding** — Generate production-ready boilerplate with user authentication, database models, and a complete folder structure in seconds.
