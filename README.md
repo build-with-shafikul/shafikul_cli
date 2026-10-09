@@ -4,7 +4,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-2.1.6-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.2.7-blue?style=flat-square)
 ![Python](https://img.shields.io/badge/python-3.9+-green?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-purple?style=flat-square)
 [![GitHub](https://img.shields.io/badge/GitHub-build--with--shafikul-black?style=flat-square&logo=github)](https://github.com/build-with-shafikul/shafikul_cli)

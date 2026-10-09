@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shafikul_cli"
-version = "2.2.6"
+version = "2.2.7"
 description = "CLI tool for FastAPI scaffolding with router, models, database, and templates."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -13,13 +13,7 @@ authors = [
   { name = "Md Shafikul Islam", email = "buildwithshafikul@gmail.com" }
 ]
 
-dependencies = [
-  "typer",
-  "rich",
-  "keyboard",
-  "pyautogui",
-  "pyperclip"
-]
+dependencies = ["typer", "rich", "questionary"]
 
 [project.urls]
 Homepage = "https://github.com/build-with-shafikul/shafikul_cli"
