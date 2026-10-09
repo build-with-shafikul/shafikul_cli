@@ -33,15 +33,9 @@ def alembic_init():
 
     try:
         subprocess.run(
-            ["alembic", "init", "migrations"],
+            [sys.executable,  "-m", "alembic", "init", "migrations"], 
             check=True
         )
-        subprocess.run([
-            sys.executable,
-            "alembic",
-            "init",
-            "migrations"
-        ])
         console.print("[green]Alembic initialized successfully[/]")
     except subprocess.CalledProcessError as e:
         console.print(f"[red]Failed to initialize Alembic: {e}[/]")
@@ -61,13 +55,13 @@ def user_table_autogenerate():
 
     try:
         subprocess.run(
-            ["alembic", "revision", "--autogenerate", "-m", "create users table"],
+            [ sys.executable, "-m", "alembic", "revision", "--autogenerate", "-m", "create users table"],
             check=True
         )
 
         console.print("[green]Migrate Table In DB[/]")
         subprocess.run(
-            ["alembic", "upgrade", "head"],
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
             check=True
         )
 

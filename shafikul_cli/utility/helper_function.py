@@ -25,10 +25,10 @@ DATABASE_URL="sqlite:///./test.db"
 ALLOW_ORIGIN=http://localhost:3000,http://localhost:8000
 ALLOW_METHODS=GET,POST,PUT,DELETE,PATCH,OPTIONS
 ALLOW_HEADERS=*
-SESSION_SECRET="my-custom_text"
+SESSION_SECRET="aa0d-00e09_8032b8c"
 
 # Database Selector ('mysql' OR 'sqlite')
-CONNECTOR_TYPE="mysql"
+CONNECTOR_TYPE="sqlite"
 
 # SQLite Configuration (if CONNECTOR_TYPE='sqlite')
 SQLITE_DB_PATH="./test.db"
@@ -120,7 +120,8 @@ def mainfile(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 import uvicorn
-from config.app import app, RedirectResponse, Request
+from config.app import app, Request, BASE_DIR
+from fastapi.responses import FileResponse
 
 # =================================
 # ADD API route 
@@ -137,7 +138,15 @@ from router.web import auth
 from router.web import error
 
 # ======================
-#  session or authention debug korar jonno
+#  Global Favicon
+# ======================
+FAVICON_PATH = BASE_DIR / "static" / "favicon.ico"
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return FileResponse(FAVICON_PATH, media_type="image/x-icon")
+
+# ======================
+#  session or authention debug check
 # ======================
 @app.get("/debug")
 async def debug(request: Request):
@@ -147,7 +156,7 @@ async def debug(request: Request):
     }
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
 """)
 
 # ==========================================
@@ -279,14 +288,25 @@ def get_db():
 """)
 
 # ==========================================
-# app/models.py file create
+# app/__init__.py file create
 # ==========================================
-def models(file_nm: str):
+def models_init(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-from sqlalchemy import Column,  Integer, String, Boolean, DateTime
+from app.models.users import User
+
+# Add More Models
+""")
+            
+# ==========================================
+# app/models/users.py file create
+# ==========================================
+def models_user(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+from sqlalchemy import Column,  Integer, String, Boolean, DateTime, Enum
 from datetime import datetime
-from .database import Base
+from app.database.database import Base
 
 class User(Base):
     __tablename__ = "users"
@@ -300,15 +320,13 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-# Add More Table ....
-
 """)
 
 # ==========================================
-# static/images/logo.png file create
+# static/images/icon.ico file create
 # ==========================================
 def static_logo(file_nm: str):
-    logo_path = files("shafikul_cli.asset").joinpath("logo.png")
+    logo_path = files("shafikul_cli.asset").joinpath("icon.ico")
     shutil.copy(logo_path, file_nm)
 
 # ==========================================
@@ -339,7 +357,7 @@ def web_auth_route(file_nm: str):
 from config.app import app, templates, os, Request,HTMLResponse,RedirectResponse
 from fastapi import Form,Depends
 from sqlalchemy.orm import Session
-from app.database import get_db
+from app.database.database import get_db
 from app.models import User
 from utility.helper_function import hash_password, verify_password
 import random, uuid
@@ -593,12 +611,12 @@ def index(file_nm: str):
             <div class="space-y-4">
                 <a href="/signup"
                     class="block w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/30 transition-all hover:-translate-y-1">
-                    Get Started
+                    Sign Up
                 </a>
 
                 <a href="/login"
                     class="block w-full py-3 px-6 bg-white/50 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20 text-slate-800 dark:text-white font-semibold rounded-xl border border-white/20 transition-all">
-                    Documentation
+                    Login
                 </a>
             </div>
 
@@ -1045,7 +1063,7 @@ Not Found
 # ==========================================
 # templates/layouts/main.html file create
 # ==========================================
-def main_layout(file_nm: str):
+def main_layout(file_nm: str, project_version):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 <!DOCTYPE html>
@@ -1054,11 +1072,37 @@ def main_layout(file_nm: str):
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shafikul FastAPI App {% block title %}v1.0.0{% endblock %}</title>
-    <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
+    <title>Shafikul FastAPI App {% block title %}v""" + project_version + """{% endblock %}</title>
+    <meta name="description" content="Generate production-ready boilerplate with user authentication, database models, and a complete folder structure in seconds.">
+    <meta name="keywords" content="FastAPI, Python, Web Development">
+    <meta name="author" content="Shafikul Islam">
+    <meta name="robots" content="index, follow">
+    <meta name="language" content="English">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="color-scheme" content="dark light">
+    <meta name="application-name" content="Shafikul FastAPI App">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Shafikul FastAPI App">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="apple-touch-icon" href="/icon.png">
+    <link rel="canonical" href="/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Shafikul FastAPI App — A Modern Web Application">
+    <meta property="og:description" content="A modern web application built with FastAPI and Python.">
+    <meta property="og:image" content="/icon.png">
+    <meta property="og:url" content="/">
+    <meta property="og:site_name" content="Shafikul FastAPI App">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Shafikul FastAPI App — A Modern Web Application">
+    <meta name="twitter:description" content="A modern web application built with FastAPI and Python.">
+    <meta name="twitter:image" content="/icon.png">
 
     {% block add_head %}{% endblock %}
-
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -1098,7 +1142,7 @@ def main_layout(file_nm: str):
 # ==========================================
 # templates/layouts/auth.html file create
 # ==========================================
-def auth_layout(file_nm: str):
+def auth_layout(file_nm: str, project_version):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 <!DOCTYPE html>
@@ -1107,9 +1151,21 @@ def auth_layout(file_nm: str):
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shafikul - {% block title %}Auth Page{% endblock %}</title>
-    <link rel="shortcut icon" href="{{ url_for('static', path='images/logo.png') }}" type="image/x-icon">
+    <title>Shafikul Auth Page - {% block title %}v""" + project_version + """{% endblock %}</title>
+    <meta name="description" content="Generate production-ready boilerplate with user authentication, database models, and a complete folder structure in seconds.">
+    <meta name="author" content="Shafikul Islam">
+    <meta name="robots" content="nofollow">
+    <meta name="language" content="English">
+    <meta name="application-name" content="Shafikul FastAPI App Auth Page">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Shafikul FastAPI App">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <link rel="shortcut icon" href="/favicon.ico">
 
+ 
     {% block add_head %}{% endblock %}
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1869,15 +1925,22 @@ def edit_migration_env():
     import_added = False
     load_dotenv_added = False
     db_url_added = False
+    skipping_connectable = False
 
     for line in lines:
         stripped = line.strip()
 
+        # engine_from_config(...) block-er baki line-gulo skip kora
+        if skipping_connectable:
+            if stripped == ")":
+                skipping_connectable = False
+            continue
+
         # ১. ইম্পোর্ট অ্যাড করা (একবারই হবে)
         if not import_added and ("from alembic import context" in stripped or stripped.startswith("import")):
             new_lines.append("import os\n")
-            new_lines.append("from app.database import Base,DATABASE_URL\n")
-            new_lines.append("from app import models\n")
+            new_lines.append("from app.database.database import Base, engine, DATABASE_URL\n")
+            new_lines.append("import app.models\n")
             new_lines.append("from dotenv import load_dotenv\n\n")
             import_added = True
 
@@ -1890,6 +1953,18 @@ def edit_migration_env():
         if "target_metadata = None" in stripped:
             new_lines.append("target_metadata = Base.metadata\n")
             continue  # এটা দিলে নিচের new_lines.append(line) রান হবে না, ফলে পুরনো লাইনটি বাদ যাবে
+
+        # 4. connectable block: original line likhar AGE-i replace kora
+        if stripped == "connectable = engine_from_config(":
+            indent = line[: len(line) - len(line.lstrip())]
+            new_lines.append(f"{indent}# connectable = engine_from_config(\n")
+            new_lines.append(f"{indent}#     config.get_section(config.config_ini_section, {{}}),\n")
+            new_lines.append(f'{indent}#     prefix="sqlalchemy.",\n')
+            new_lines.append(f"{indent}#     poolclass=pool.NullPool,\n")
+            new_lines.append(f"{indent}# )\n")
+            new_lines.append(f"{indent}connectable = engine\n")
+            skipping_connectable = True
+            continue
 
         # মূল লাইনটি অ্যাড করা (যদি উপরের 'continue' হিট না করে)
         new_lines.append(line)

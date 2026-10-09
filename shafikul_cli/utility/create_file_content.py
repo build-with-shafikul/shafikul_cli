@@ -3,7 +3,7 @@ from . import helper_function as Hfn
      
 console = Console()
 
-def file_inside_content(file_name: str):
+def file_inside_content(file_name: str, project_version):
     console.print("[bold magenta]Creating File: [/] " + file_name )
     if file_name == '.env':
         Hfn.env(file_name)
@@ -26,11 +26,14 @@ def file_inside_content(file_name: str):
     if file_name == 'config/app.py':
         Hfn.config_app(file_name)
     
-    if file_name == 'app/database.py':
+    if file_name == 'app/database/database.py':
         Hfn.database(file_name)
     
-    if file_name == 'app/models.py':
-        Hfn.models(file_name)
+    if file_name == 'app/models/__init__.py':
+        Hfn.models_init(file_name)
+    
+    if file_name == 'app/models/users.py':
+        Hfn.models_user(file_name)
     
     if file_name == 'router/api/users.py':
         Hfn.api_user_route(file_name)
@@ -48,10 +51,10 @@ def file_inside_content(file_name: str):
         Hfn.helper_function(file_name)
 
     if file_name == 'templates/layouts/main.html':
-        Hfn.main_layout(file_name)
+        Hfn.main_layout(file_name, project_version)
     
     if file_name == 'templates/layouts/auth.html':
-        Hfn.auth_layout(file_name)
+        Hfn.auth_layout(file_name, project_version)
     
     if file_name == 'templates/pages/public/index.html':
         Hfn.index(file_name)
@@ -69,7 +72,7 @@ def file_inside_content(file_name: str):
         Hfn.registater(file_name)
     
 
-    if file_name == 'static/images/logo.png':
+    if file_name == 'static/images/icon.ico':
         Hfn.static_logo(file_name)
     
     # if file_name == 'main':
