@@ -133,9 +133,7 @@ app.include_router(users.router)
 # =================================
 # ADD WEB route 
 # =================================
-from router.web import public
-from router.web import auth
-from router.web import error
+import router.web
 
 # ======================
 #  Global Favicon Icon
@@ -361,6 +359,16 @@ router = APIRouter(
 def index():
     return {"message": "Router working"}
 
+""")
+# ==========================================
+# router/web/__init__.py file create
+# ==========================================
+def web_init(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+from . import public, auth, error
+
+__all__ = ["public", "auth", "error"]
 """)
 
 # ==========================================

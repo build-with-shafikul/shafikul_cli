@@ -174,6 +174,7 @@ def create_app():
         "static/images/favicon.ico",
         "asset/js/script.js",
         "router/api/users.py",
+        "router/web/__init__.py",
         "router/web/auth.py",
         "router/web/error.py",
         "router/web/public.py",

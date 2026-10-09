@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shafikul_cli"
-version = "2.2.7"
+version = "2.2.8"
 description = "CLI tool for FastAPI scaffolding with router, models, database, and templates."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -29,4 +29,4 @@ include = ["shafikul_cli*"]
 
 # 🔥 asset include (VERY IMPORTANT)
 [tool.setuptools.package-data]
-"shafikul_cli" = ["asset/*.png"]
+"shafikul_cli" = ["asset/*.png", "asset/*.ico", "asset/*.svg"]
