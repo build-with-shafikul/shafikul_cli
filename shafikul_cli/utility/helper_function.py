@@ -138,12 +138,20 @@ from router.web import auth
 from router.web import error
 
 # ======================
-#  Global Favicon
+#  Global Favicon Icon
 # ======================
-FAVICON_PATH = BASE_DIR / "static" / "favicon.ico"
+FAVICON_PATH = BASE_DIR / "static" / "images" / "favicon.ico"
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():
     return FileResponse(FAVICON_PATH, media_type="image/x-icon")
+
+# ======================
+#  Global Png Icon
+# ======================
+ICON_PATH = BASE_DIR / "static" / "images" / "icon.png"
+@app.get("/icon.png", include_in_schema=False)
+async def icon():
+    return FileResponse(ICON_PATH, media_type="image/png")
 
 # ======================
 #  session or authention debug check
@@ -166,8 +174,8 @@ def config_app(file_nm: str):
      with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
 import os
-from fastapi import FastAPI,Request,HTTPException
-from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
@@ -323,11 +331,18 @@ class User(Base):
 """)
 
 # ==========================================
-# static/images/icon.ico file create
+# static/images/favicon.ico file create
 # ==========================================
 def static_logo(file_nm: str):
-    logo_path = files("shafikul_cli.asset").joinpath("icon.ico")
+    logo_path = files("shafikul_cli.asset").joinpath("favicon.ico")
     shutil.copy(logo_path, file_nm)
+
+# ==========================================
+# static/images/icon.png file create
+# ==========================================
+def static_icon(file_nm: str):
+    icon_path = files("shafikul_cli.asset").joinpath("icon.png")
+    shutil.copy(icon_path, file_nm)
 
 # ==========================================
 # router/api/users.py file create
@@ -354,7 +369,8 @@ def index():
 def web_auth_route(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-from config.app import app, templates, os, Request,HTMLResponse,RedirectResponse
+from config.app import app, templates, os, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi import Form,Depends
 from sqlalchemy.orm import Session
 from app.database.database import get_db
@@ -493,7 +509,8 @@ def dashboard(request: Request,db: Session = Depends(get_db)):
 def web_error_route(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-from config.app import app, templates, Request, JSONResponse
+from config.app import app, templates, Request
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as NotFoundException
 
 @app.exception_handler(NotFoundException)
@@ -518,7 +535,8 @@ async def http_exception_handler(request: Request, exc: NotFoundException):
 def web_public_route(file_nm: str):
     with open(file_nm, "w" ,encoding="utf-8") as f:
             f.write("""
-from config.app import app, templates, os, HTMLResponse, Request
+from config.app import app, templates, os, Request
+from fastapi.responses import HTMLResponse
 
 @app.get('/', response_class=HTMLResponse)
 def index(request: Request):
@@ -590,12 +608,8 @@ def index(file_nm: str):
                     text-center transform transition-all hover:shadow-2xl">
 
             <!-- Icon And Logo -->
-            <div class="inline-flex p-3 rounded-2xl bg-indigo-500/20 mb-6">
-                <svg class="w-10 h-10 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor"
-                    viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                </svg>
+            <div class="inline-flex p-3 rounded-2xl  mb-6">
+                <img src="/icon.png" alt="Icon" class="w-[5rem] h-[5rem] rounded-full animate-float">
             </div>
 
             <h1

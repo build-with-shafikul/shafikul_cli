@@ -70,10 +70,12 @@ def file_inside_content(file_name: str, project_version):
     
     if file_name == 'templates/pages/auth/registater.html':
         Hfn.registater(file_name)
-    
 
-    if file_name == 'static/images/icon.ico':
+    if file_name == 'static/images/favicon.ico':
         Hfn.static_logo(file_name)
+    
+    if file_name == 'static/images/icon.png':
+        Hfn.static_icon(file_name)
     
     # if file_name == 'main':
     #     pass
