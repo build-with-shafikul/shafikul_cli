@@ -1101,20 +1101,20 @@ def main_layout(file_nm: str, project_version):
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Shafikul FastAPI App">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
-    <link rel="icon" href="/favicon.ico">
-    <link rel="apple-touch-icon" href="/icon.png">
-    <link rel="canonical" href="/">
+    <link rel="icon" href="{{ request.base_url }}favicon.ico">
+    <link rel="apple-touch-icon" href="{{ request.base_url }}icon.png">
+    <link rel="canonical" href="{{ request.base_url }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Shafikul FastAPI App — A Modern Web Application">
     <meta property="og:description" content="A modern web application built with FastAPI and Python.">
-    <meta property="og:image" content="/icon.png">
-    <meta property="og:url" content="/">
+    <meta property="og:image" content="{{ request.base_url }}icon.png">
+    <meta property="og:url" content="{{ request.base_url }}">
     <meta property="og:site_name" content="Shafikul FastAPI App">
     <meta property="og:locale" content="en_US">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Shafikul FastAPI App — A Modern Web Application">
     <meta name="twitter:description" content="A modern web application built with FastAPI and Python.">
-    <meta name="twitter:image" content="/icon.png">
+    <meta name="twitter:image" content="{{ request.base_url }}icon.png">
 
     {% block add_head %}{% endblock %}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1177,7 +1177,7 @@ def auth_layout(file_nm: str, project_version):
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Shafikul FastAPI App">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
-    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="shortcut icon" href="{{ request.base_url }}favicon.ico">
 
  
     {% block add_head %}{% endblock %}
