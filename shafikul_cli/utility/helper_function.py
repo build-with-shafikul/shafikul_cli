@@ -2,6 +2,7 @@ from importlib.metadata import version
 import shutil, os
 from importlib.resources import files
 from rich.console import Console
+from rich.panel import Panel
 
 
 console = Console()
@@ -81,7 +82,7 @@ __pycache__/
 dist/
 .venv/
 alembic/
-alembic.ini
+*.ini
 """)
   
 # ==========================================
@@ -2011,4 +2012,9 @@ def edit_migration_env():
     with open(file_path, "w", encoding="utf-8") as f:
         f.writelines(new_lines)
 
-    console.print("[bold cyan]Created Dynamic env file. [/]")
+    console.print(
+        Panel(
+            "[bold cyan]Configuration updated Successfully.[/]",
+            border_style="green"
+        )
+    )

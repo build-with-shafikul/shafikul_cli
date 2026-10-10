@@ -1,5 +1,5 @@
 import os, subprocess
-import typer
+import typer, re
 from pathlib import Path
 from typing import Optional
 import questionary
@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 from importlib.metadata import version as project_version
-from shafikul_cli.utility.install_dependicy import install_dependencies, alembic_init, user_table_autogenerate
+from shafikul_cli.utility.install_dependicy import install_dependencies, alembic_init, user_table_autogenerate, select_db_user
 from shafikul_cli.utility.ensure_db import ensure_db_in_main
 from shafikul_cli.utility.ensure_main import ensure_main_py
 from shafikul_cli.utility.env_generate import ensure_env_file
@@ -18,8 +18,8 @@ from shafikul_cli.utility.helper_function import edit_migration_env
 
 
 app = typer.Typer(help="Shafikul CLI for FastAPI")
-create_app_cli = typer.Typer(help="Create resources")
-app.add_typer(create_app_cli, name="create")
+create_app_cli = typer.Typer(help="Create FastAPI components")
+app.add_typer(create_app_cli, name="create", help="Create FastAPI project or model structure")
 console = Console()
 
 # =========================================================
@@ -120,17 +120,17 @@ def show_option_command(
         console.print("[bold]License:[/] MIT License\n")
         raise typer.Exit()
     
-    # 👉 যদি কোনো command না দেয়
+    # 👉 যদি কোনো command না দেয়
     if ctx.invoked_subcommand is None:
         typer.echo(ctx.get_help())
         raise typer.Exit()
     
-
 # =========================================================
 # 🛠 CREATE APP
 # =========================================================
 @create_app_cli.command("app")
 def create_app():
+    """Create FastAPI project structure"""
     # target: Optional[str] = typer.Argument(None, help="structure")
     
     show_banner()
@@ -220,6 +220,11 @@ def create_app():
     # ])
 
     # ==========================================
+    # user select database `mysql` or `sqlite`
+    # ==========================================
+    user_select_db = select_db_user(".env")
+
+    # ==========================================
     # sqlalchemy alembic initionalize
     # ==========================================
     alembic_init()
@@ -229,6 +234,26 @@ def create_app():
     # ==========================================
     edit_migration_env()
 
+    # ==========================================
+    # User Select Database (mysql/sqlite) and Create User Table
+    # ==========================================
+    if user_select_db == "mysql":
+        console.print(
+            Panel(
+                "[bold yellow]Please make sure to configure your MySQL database settings in the .env file before proceeding with the migration.[/]",
+                title="Warning: Configure MySQL Database",
+                border_style="yellow"
+            )
+        )
+        console.print(
+            Panel(
+                "[bold green]Configuration Success. Then run `python main.py`.[/]",
+                title="Next Steps",
+                border_style="blue"
+            )
+        )
+        return
+    
     # ==========================================
     # User Table Create
     # ==========================================
@@ -251,6 +276,53 @@ def create_app():
             "main:app",
             "--reload"
         ])
+
+# =========================================================
+# 🛠 CREATE Model
+# =========================================================
+@create_app_cli.command("model")
+def create_model(model_name: str):
+    """Create FastAPI model"""
+    show_banner()
+
+    # model path
+    model_path = Path("app/models")
+    if not model_path.exists():
+        console.print(f"[red]Model directory does not exist. Please create the project first.[/]")
+        raise typer.Exit(code=1)
+    
+    class_name = "".join(word.capitalize() for word in re.split(r"[_\-\s]+", model_name) if word)
+
+    # Create the model file
+    model_file_path = Path("app/models") / f"{model_name}.py"
+    if model_file_path.exists():
+        console.print(f"[red]Model '{model_name}' already exists.[/]")
+        raise typer.Exit(code=1)
+
+    with open(model_file_path, "w") as model_file:
+        model_file.write(f"from sqlalchemy import Column, Integer, String, DateTime\n")
+        model_file.write(f"from app.database.database import Base\n\n")
+        model_file.write(f"from datetime import datetime\n\n")
+        model_file.write(f"class {class_name}(Base):\n")
+        model_file.write(f"    __tablename__ = '{model_name.lower()}'\n")
+        model_file.write(f"    id = Column(Integer, primary_key=True, index=True)\n")
+        model_file.write(f"    # Add More Column....\n")
+        model_file.write(f"    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)\n")
+        model_file.write(f"    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)\n")
+
+    # Update app/models/init.py if it exists
+    init_file_path = Path("app/models/__init__.py")
+    if init_file_path.exists():
+        import_statement = (f"from app.models.{model_name} import {class_name}\n")
+
+        with open(init_file_path, "r", encoding="utf-8") as init_file:
+            existing_content = init_file.read()
+
+        if import_statement not in existing_content:
+            with open(init_file_path, "a", encoding="utf-8") as init_file:
+                init_file.write(f"\n{import_statement}\n")
+
+    console.print(f"[green]Model '{model_name}' created successfully![/]")
 
 
 if __name__ == "__main__":
