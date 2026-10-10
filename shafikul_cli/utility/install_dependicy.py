@@ -13,7 +13,13 @@ console = Console()
 # 🌐 package install for dependicy
 # =========================================================
 def install_dependencies(packages: list[str]):
-    console.print("[cyan]🌐 Installing dependencies...[/]")
+    console.print(
+        Panel(
+            "[bold green]🌐 Installing...[/]",
+            title="Install Dependencies",
+            border_style="green"
+        )
+    )
     for pkg in packages:
         try:
             subprocess.call([sys.executable, "-m", "pip", "install", pkg])
@@ -106,5 +112,5 @@ def select_db_user(file_nm):
 
     with open(file_nm, "w", encoding="utf-8") as f:
             f.write(data)
-            
+
     return connector_type

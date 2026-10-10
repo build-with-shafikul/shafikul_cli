@@ -205,19 +205,19 @@ def create_app():
     # ==========================================
     # Install Dependices
     # ==========================================
-    # install_dependencies([
-    #     "python-dotenv",
-    #     "fastapi",
-    #     "uvicorn[standard]",
-    #     "jinja2",
-    #     "sqlalchemy",
-    #     "itsdangerous",
-    #     "passlib[bcrypt]",
-    #     "argon2-cffi",
-    #     "python-multipart",
-    #     "alembic",
-    #     "pymysql"
-    # ])
+    install_dependencies([
+        "python-dotenv",
+        "fastapi",
+        "uvicorn[standard]",
+        "jinja2",
+        "sqlalchemy",
+        "itsdangerous",
+        "passlib[bcrypt]",
+        "argon2-cffi",
+        "python-multipart",
+        "alembic",
+        "pymysql"
+    ])
 
     # ==========================================
     # user select database `mysql` or `sqlite`
