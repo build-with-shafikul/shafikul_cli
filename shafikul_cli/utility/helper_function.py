@@ -112,7 +112,6 @@ def readme(file_nm: str):
 # Shafikul CLI
 """)
 
-
 # ==========================================
 # main.py file create
 # ==========================================
@@ -124,14 +123,13 @@ from config.app import app, Request, BASE_DIR
 from fastapi.responses import FileResponse
 
 # =================================
-# ADD API route 
+# Initialize API route 
 # =================================
-from router.api import users
-
-app.include_router(users.router)
+from router.api import register_routers
+register_routers(app)
 
 # =================================
-# ADD WEB route 
+# Initialize WEB route 
 # =================================
 import router.web
 
@@ -154,12 +152,12 @@ async def icon():
 # ======================
 #  session or authention debug check
 # ======================
-@app.get("/debug")
-async def debug(request: Request):
-    return {
-        "has_session_attr": hasattr(request, "session"),
-        "session": getattr(request, "session", None)
-    }
+# @app.get("/debug")
+# async def debug(request: Request):
+#     return {
+#         "has_session_attr": hasattr(request, "session"),
+#         "session": getattr(request, "session", None)
+#     }
 
 if __name__ == "__main__":
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
@@ -343,6 +341,19 @@ def static_icon(file_nm: str):
     shutil.copy(icon_path, file_nm)
 
 # ==========================================
+# router/api/__init__.py file create
+# ==========================================
+def api_init(file_nm: str):
+    with open(file_nm, "w" ,encoding="utf-8") as f:
+            f.write("""
+from fastapi import FastAPI
+from . import users
+
+def register_routers(app: FastAPI):
+    app.include_router(users.router)
+""")
+
+# ==========================================
 # router/api/users.py file create
 # ==========================================
 def api_user_route(file_nm: str):
@@ -360,6 +371,7 @@ def index():
     return {"message": "Router working"}
 
 """)
+          
 # ==========================================
 # router/web/__init__.py file create
 # ==========================================

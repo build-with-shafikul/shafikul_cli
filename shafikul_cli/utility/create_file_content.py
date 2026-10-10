@@ -34,7 +34,11 @@ def file_inside_content(file_name: str, project_version):
     
     if file_name == 'app/models/users.py':
         Hfn.models_user(file_name)
-    
+
+    # Router Files
+    if file_name == 'router/api/__init__.py':
+        Hfn.api_init(file_name)
+
     if file_name == 'router/api/users.py':
         Hfn.api_user_route(file_name)
     

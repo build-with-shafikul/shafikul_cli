@@ -3,3 +3,4 @@ shafikul_cli.egg-info/
 dist/
 .env
 .venv/
+*.ini

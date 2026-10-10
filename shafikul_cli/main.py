@@ -173,11 +173,16 @@ def create_app():
         "static/images/icon.png",
         "static/images/favicon.ico",
         "asset/js/script.js",
+        
+        # Router File
+        "router/api/__init__.py",
         "router/api/users.py",
         "router/web/__init__.py",
         "router/web/auth.py",
         "router/web/error.py",
         "router/web/public.py",
+
+        # 
         "utility/helper_function.py",
         "templates/layouts/main.html",
         "templates/layouts/auth.html",
@@ -200,19 +205,19 @@ def create_app():
     # ==========================================
     # Install Dependices
     # ==========================================
-    install_dependencies([
-        "python-dotenv",
-        "fastapi",
-        "uvicorn[standard]",
-        "jinja2",
-        "sqlalchemy",
-        "itsdangerous",
-        "passlib[bcrypt]",
-        "argon2-cffi",
-        "python-multipart",
-        "alembic",
-        "pymysql"
-    ])
+    # install_dependencies([
+    #     "python-dotenv",
+    #     "fastapi",
+    #     "uvicorn[standard]",
+    #     "jinja2",
+    #     "sqlalchemy",
+    #     "itsdangerous",
+    #     "passlib[bcrypt]",
+    #     "argon2-cffi",
+    #     "python-multipart",
+    #     "alembic",
+    #     "pymysql"
+    # ])
 
     # ==========================================
     # sqlalchemy alembic initionalize

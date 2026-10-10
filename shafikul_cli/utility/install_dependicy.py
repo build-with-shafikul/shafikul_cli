@@ -14,7 +14,6 @@ def install_dependencies(packages: list[str]):
     for pkg in packages:
         try:
             subprocess.call([sys.executable, "-m", "pip", "install", pkg])
-            console.print(f"[green]Package initialized successfully -> [bold cyan]{pkg}[/] [/]")
 
         except subprocess.CalledProcessError as e:
             console.print(f"[red]Failed to initialize {pkg}: {e}[/]")
